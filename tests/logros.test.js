@@ -173,10 +173,12 @@ const path=require('path');
   const sinHeader=await p.evaluate(()=>!document.querySelector('#arvis-header')&&typeof arvisHeaderHtml==='undefined'&&
     !document.querySelector('header [aria-label="Personalizar a Arvis"]'));
   await p.locator('#arvis-inicio .arvis-tocable').click();
+  await p.waitForTimeout(450); // la reacción al tocarlo dura ~300 ms antes de navegar
   const clic=await p.evaluate(()=>tab==='arvis'&&!!document.querySelector('.arvis-personalizar'));
   await p.evaluate(()=>go('inicio'));
   await p.locator('#arvis-inicio .arvis-tocable').focus();
   await p.keyboard.press('Enter');
+  await p.waitForTimeout(450);
   const enter=await p.evaluate(()=>tab==='arvis');
   ok('tocar a Arvis en el inicio abre personalizar con clic y Enter, sin botón en el header',sinHeader&&clic&&enter,
     JSON.stringify({sinHeader,clic,enter}));

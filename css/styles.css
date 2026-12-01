@@ -771,6 +771,21 @@ details.grades-card[open] .grades-sum-name::before{transform:rotate(90deg)}
 .arvis-card.arvis-md .arvis-figura{width:120px;height:144px}
 .arvis-card.arvis-sm .arvis-figura{width:56px;height:67.2px}
 .arvis-card .arvis-figura img{width:100%;height:100%;flex:none}
+/* Movimiento de cuerpo completo: se anima el contenedor para que los accesorios se muevan con Arvis.
+   Los gestos finos (parpadeo, brazos, rayo, zzz, confeti) vienen dentro de cada SVG. */
+.arvis-figura.arvis-e-energia,.arvis-figura.arvis-e-normal,.arvis-figura.arvis-e-estudiando{animation:arvisRebote 2.6s ease-in-out infinite}
+.arvis-figura.arvis-e-cansado,.arvis-figura.arvis-e-descansando{transform-origin:50% 100%;animation:arvisRespira 3.6s ease-in-out infinite}
+.arvis-figura.arvis-e-celebrando{transform-origin:50% 100%;animation:arvisSalto 1s cubic-bezier(.3,.7,.4,1) infinite}
+.arvis-figura.arvis-e-preocupado{animation:arvisTiembla 3s linear infinite}
+.arvis-figura.arvis-poke{transform-origin:50% 100%;animation:arvisPoke .3s cubic-bezier(.3,1.6,.5,1) forwards}
+.logro-item .arvis-figura{animation:none}
+.focus-pom-arvis{line-height:0}
+@keyframes arvisRebote{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes arvisRespira{0%,100%{transform:scale(1,1)}50%{transform:scale(1.02,1.035)}}
+@keyframes arvisSalto{0%,100%{transform:translateY(0) scale(1.06,.94)}15%{transform:translateY(0) scale(.96,1.04)}45%{transform:translateY(-14px) scale(1)}80%{transform:translateY(0) scale(1)}}
+@keyframes arvisTiembla{0%,86%,100%{transform:translateX(0)}88%,92%,96%{transform:translateX(-1px)}90%,94%,98%{transform:translateX(1px)}}
+@keyframes arvisPoke{0%{transform:scale(1)}35%{transform:scale(1.12,.88)}70%{transform:scale(.94,1.08)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.arvis-figura{animation:none!important}}
 .arvis-tocable:focus-visible,.logro-item:focus-visible,.btn:focus-visible,.icon-btn:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .arvis-preview{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
 .arvis-preview .arvis-figura{width:200px;height:240px}

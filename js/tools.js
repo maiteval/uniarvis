@@ -73,7 +73,7 @@ function pomArvisHtml(){
   if(pomLimitPrompt)return arvis('normal','Ya cumpliste por hoy',{action:'<button class="lnk" type="button" onclick="pomStart(true)">Iniciar igual</button>',id:'arvis-pomodoro-limite'});
   const p=pomCfg();
   if(p.phase!=='focus')return arvis('descansando',pomSuggestLongBreak(p)?'Pausa. Tras dos focos exigentes, considera una pausa larga de más de 10 min.':'Pausa. Estírate o toma agua.',{mediano:true,id:'arvis-pomodoro-descanso'});
-  if(!p.running)return '';
+  if(!p.running)return arvis('estudiando','Cuando quieras, partimos.',{mediano:true,id:'arvis-estudiando'});
   const msg=pomStartMsg?'Vamos, yo también me concentro.':null;
   pomStartMsg=false;
   return arvis('estudiando',msg,{mediano:true,id:'arvis-estudiando'});
@@ -176,7 +176,9 @@ function pomFocusOpen(){
 function pomFocusRefresh(){if(focusKind()==='pomodoro'&&typeof focusRender==='function')focusRender()}
 function pomFocusHtml(){
   const p=pomCfg();
+  const arvisFoco=typeof arvisOn==='function'&&arvisOn()?`<div class="focus-pom-arvis" id="arvis-foco">${arvisFigura(p.phase==='focus'?'estudiando':'descansando',110)}</div>`:'';
   return `<div class="focus-pom">${typeof pomFocusSessionHtml==='function'?pomFocusSessionHtml():''}
+    ${arvisFoco}
     <b class="focus-pom-clock" data-pom-time>${pomClock(pomRemaining(p))}</b>
     <div class="focus-pom-phase" data-pom-phase>${POM_PHASES[p.phase]} · ${pomCount(p)} de ${p.longEvery}</div>
     <div class="pom-bar" data-pom-progress style="--f:0%" aria-hidden="true"></div>

@@ -71,10 +71,23 @@ function arvisFigura(estado,tamano,baseClass,equipadosOverride){
   const cara=key==='estudiando'?'':layer('cara');
   const mano=key==='estudiando'||key==='celebrando'?'':layer('mano');
   const bc=baseClass?' '+baseClass:'';
-  return `<span class="arvis-figura" style="--arvis-size:${size}px">
-    <img class="arvis-base${bc}" src="icons/arvis/arvis-${key}.svg" alt="">
+  // Con algo en la mano, Arvis no saluda: usa la versión quieta del estado normal.
+  const archivo=key==='normal'&&mano?'normal-quieto':key;
+  return `<span class="arvis-figura arvis-e-${key}" style="--arvis-size:${size}px">
+    <img class="arvis-base${bc}" src="icons/arvis/arvis-${archivo}.svg" alt="">
     ${back}${layer('cabeza')}${cara}${mano}
   </span>`;
+}
+const arvisMovimientoReducido=()=>{
+  try{return !!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)}catch(e){return false}
+};
+// Al tocar a Arvis en el inicio: se aplasta y estira un instante y luego abre la personalización.
+function arvisTocar(btn){
+  const fig=btn&&btn.querySelector('.arvis-figura');
+  if(!fig||arvisMovimientoReducido()){go('arvis');return}
+  if(fig.classList.contains('arvis-poke'))return;
+  fig.classList.add('arvis-poke');
+  setTimeout(()=>go('arvis'),300);
 }
 const arvisPuntoNuevo=()=>{
   const c=arvisConfig();
@@ -104,7 +117,7 @@ function arvis(estado,mensaje,opciones){
   const txt=mensaje||o.mensaje||arvisPick(ARVIS_MENSAJES[key]);
   const action=o.action?`<div class="arvis-action">${o.action}</div>`:'';
   const figura=arvisFigura(key,o.mediano?120:o.pequeno?56:96);
-  const figuraHtml=o.tocable?`<button type="button" class="arvis-tocable" aria-label="Personalizar a Arvis" onclick="go('arvis')" data-focus-id="arvis-tocable">${figura}${arvisPuntoNuevo()}</button>`:figura;
+  const figuraHtml=o.tocable?`<button type="button" class="arvis-tocable" aria-label="Personalizar a Arvis" onclick="arvisTocar(this)" data-focus-id="arvis-tocable">${figura}${arvisPuntoNuevo()}</button>`:figura;
   return `<div class="arvis-card${o.mediano?' arvis-md':o.pequeno?' arvis-sm':''}${o.clase?' '+esc(o.clase):''}"${o.id?` id="${esc(o.id)}"`:''}>
     ${figuraHtml}
     <div class="arvis-bubble"><p>${esc(txt)}</p>${action}</div>
