@@ -52,7 +52,7 @@ function metricsConfigured(){
   try{
     return typeof socialRealConfigured==='function'&&socialRealConfigured()
       &&typeof SUPABASE_URL==='string'&&!!SUPABASE_URL.trim()
-      &&typeof SUPABASE_ANON_KEY==='string'&&!!SUPABASE_ANON_KEY.trim();
+      &&typeof SUPABASE_ANON_KEY==='string'&&!!SUPABASE_ANON_KEY.trim()&&!/^sb_secret_/.test(SUPABASE_ANON_KEY);
   }catch(e){return false}
 }
 function metricsBase(){return SUPABASE_URL.replace(/\/+$/,'')}

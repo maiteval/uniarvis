@@ -850,7 +850,7 @@ function viewPrivacidad(){
   return `${screenHelp('privacidad')}<div class="card"><h2>Privacidad y mis datos</h2>
     <ul style="margin:0 0 10px 18px;padding:0">
       <li>Por defecto todo se guarda <b>solo en este navegador</b> y la app no hace peticiones externas. Puedes usarla siempre sin cuenta.</li>
-      <li>Si activas la sección <i>Amigos</i> e inicias sesión, al servidor van <b>solo</b> tu nombre visible, tu código de amigo, tus relaciones de amistad, las fechas de los ramos que marques explícitamente como compartidos y tus sesiones de estudio.</li>
+      <li>Si activas la sección <i>Amigos</i> y creas una cuenta, al servidor van <b>solo</b> tu correo y tu contraseña (guardada protegida, solo para iniciar sesión), tu nombre visible, tu código de amigo, tus relaciones de amistad, las fechas de los ramos que marques explícitamente como compartidos y tus sesiones de estudio.</li>
       <li>Los datos de bienestar (check-in, energía, ánimo, sueño, diario, notas personales y calificaciones) <b>nunca salen de este dispositivo</b>: no hay ninguna tabla para ellos en el servidor.</li>
       <li>${KEYOBJ?'Tus datos locales están cifrados con tu contraseña.':'Por defecto los datos locales no están cifrados: si compartes este equipo, activa el cifrado con contraseña (más abajo) o borra tus datos de bienestar.'}</li>
       <li>El lector de PDF viene incluido: tu archivo <b>no se sube</b>, se lee dentro de tu navegador. Los horarios .ics también se leen solo en tu navegador.</li>
@@ -925,19 +925,34 @@ function viewTema(){
 function viewAmigos(){
   if(!socialConfigured())return `${screenHelp('amigos')}<div class="card"><h2>Amigos <span class="tag inst-example">Prototipo</span></h2>
     <button class="btn" onclick="socialStartDemo()">Probar con datos de ejemplo</button></div>`;
-  if(!socialAuth())return `${screenHelp('amigos')}<div class="card"><h2>Amigos</h2>
+  if(!socialAuth()){
+    const signup=SOC.step==='signup',demo=socialDemoActive();
+    const instEmail=S.account&&S.account.type==='institucional'&&S.account.email?S.account.email:'';
+    const email=SOC.email||instEmail;
+    const conn=SOC.conn?`<div class="banner ${SOC.conn.ok===false?'go':(SOC.conn.ok?'min':'info')}" role="status">${esc(SOC.conn.msg)}</div>`:'';
+    return `${screenHelp('amigos')}<div class="card"><h2>Amigos</h2>
     ${socialDemoBanner()}
-    <p style="margin-top:0">${socialDemoActive()?'Coordina sesiones de estudio y comparte fechas con amigos de ejemplo. El acceso es simulado: cualquier correo y cualquier código de 6 dígitos funcionan.':'Coordina sesiones de estudio y comparte fechas con amigos. El acceso es con un código de 6 dígitos que llega a tu correo (sin enlaces ni redirecciones).'}</p>
-    ${SOC.step==='code'?`<div class="soc-flow">
-      <p>Enviamos un código a <b>${esc(SOC.email)}</b>. Revísalo también en tu carpeta de spam.</p>
-      <div class="row"><input id="soc-code-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="width:150px;letter-spacing:.3em;text-align:center">
-      <button class="btn" ${SOC.busy?'disabled':''} onclick="socialSubmitCode()">Ingresar código</button>
-      <button class="btn sec" onclick="SOC.step='email';SOC.msg='';render()">Cambiar correo</button></div></div>`
-    :`<div class="soc-flow"><div class="row"><input id="soc-email" type="email" placeholder="tu@correo.cl" value="${esc(SOC.email)}" style="flex:1;min-width:220px">
-      <button class="btn" ${SOC.busy?'disabled':''} onclick="socialSubmitEmail()">Enviar código</button></div>
-      <p class="mute">Sin iniciar sesión la app sigue siendo 100 % local: tus datos de bienestar nunca salen de este dispositivo.</p></div>`}
-    ${SOC.msg?`<div class="banner info">${esc(SOC.msg)}</div>`:''}
+    <p style="margin-top:0">${demo?'Coordina sesiones de estudio y comparte fechas con amigos de ejemplo. El acceso es simulado: cualquier correo y cualquier contraseña de 8 caracteres funcionan.':'Coordina sesiones de estudio y comparte fechas con tus amigos. Para eso necesitas una cuenta de Amigos con tu correo y una contraseña.'}</p>
+    <div class="row soc-tabs" role="tablist" style="margin-bottom:10px">
+      <button class="btn ${signup?'sec':''}" role="tab" aria-selected="${!signup}" onclick="socialSetStep('login')">Iniciar sesión</button>
+      <button class="btn ${signup?'':'sec'}" role="tab" aria-selected="${signup}" onclick="socialSetStep('signup')">Crear cuenta</button></div>
+    <form class="soc-flow" onsubmit="event.preventDefault();${signup?'socialSubmitSignup()':'socialSubmitLogin()'}">
+      ${signup?`<label class="mute" for="soc-name">Nombre que verán tus amigos</label>
+      <input id="soc-name" maxlength="60" autocomplete="nickname" placeholder="Tu nombre" value="${esc(SOC.signupName!=null?SOC.signupName:(S.profile&&S.profile.name||''))}" style="width:100%;margin-bottom:8px">`:''}
+      <label class="mute" for="soc-email">Correo</label>
+      <input id="soc-email" type="email" autocomplete="email" placeholder="tu@correo.cl" value="${esc(email)}" style="width:100%;margin-bottom:8px">
+      <label class="mute" for="soc-pass">Contraseña${signup?' (mínimo 8 caracteres)':''}</label>
+      <input id="soc-pass" type="password" minlength="${signup?8:1}" autocomplete="${signup?'new-password':'current-password'}" style="width:100%;margin-bottom:8px">
+      ${signup?`<label class="mute" for="soc-pass2">Repite la contraseña</label>
+      <input id="soc-pass2" type="password" minlength="8" autocomplete="new-password" style="width:100%;margin-bottom:8px">`:''}
+      <div class="row" style="margin-top:4px"><button class="btn" type="submit" ${SOC.busy?'disabled':''}>${signup?'Crear cuenta':'Entrar'}</button>
+        ${demo?'':`<button class="btn sec" type="button" onclick="socialTestConnection()">Probar conexión</button>`}</div>
+    </form>
+    ${SOC.msg?`<div class="banner info" role="alert">${esc(SOC.msg)}</div>`:''}
+    ${conn}
+    <p class="mute" style="margin-bottom:0">${signup?'Al servidor van solo tu correo, tu nombre visible, tu código de amigo y lo que decidas compartir.':'¿Olvidaste tu contraseña? La recuperación por correo llegará pronto; por ahora puedes crear una cuenta nueva.'} Sin iniciar sesión la app sigue siendo 100 % local: tus datos de bienestar nunca salen de este dispositivo.</p>
   </div>`;
+  }
   if(SOC.step==='name')return `${screenHelp('amigos')}<div class="card"><h2>Tu nombre visible</h2>
     ${socialDemoBanner()}
     <p style="margin-top:0">¿Cómo quieres que te vean tus amigos? ${socialDemoActive()?'Este nombre se guarda solo en el ejemplo.':'Solo se guarda este nombre en el servidor.'} No enviamos tu carrera, tus notas ni ningún dato de bienestar.</p>
@@ -958,7 +973,7 @@ function viewAmigos(){
     const c=socialSessionCourse(s),who=s.host===me?'Tú':socialName(s.host);
     const state=s.mine==='accepted'?'<span class="tag soc-ok">Aceptada</span>':(s.mine==='invited'?'<span class="tag soc-wait">Pendiente</span>':(s.mine==='declined'?'<span class="tag">Rechazada</span>':''));
     return `<div class="task"><span aria-hidden="true" class="dot" style="background:${c?c.color:'var(--accent)'}"></span>
-      <span style="flex:1"><b>${dshort(s.date)} · ${esc(s.start_time)}–${esc(s.end_time)}</b> · ${esc(s.title)}<br>
+      <span style="flex:1"><b>${dshort(s.date)} · ${esc(socialHM(s.start_time))}–${esc(socialHM(s.end_time))}</b> · ${esc(s.title)}<br>
       <span class="mute">${esc(s.course_name)} · ${esc(who)}${s.place?' · '+esc(s.place):''}</span>${s.note?`<br><span class="mute">${esc(s.note)}</span>`:''}</span>
       ${state}
       ${s.host===me?`<button class="btn del" onclick="socialCancelSession('${esc(s.id)}')">Cancelar</button>`
@@ -979,7 +994,7 @@ function viewAmigos(){
     <div class="row"><button class="btn sec" onclick="socialCopyCode()">Copiar mi código</button>
       <button class="btn sec" onclick="socialOpenTab()">Actualizar</button></div>
   </div>
-  <p class="mute">${socialDemoActive()?'Estos amigos, sesiones y fechas viven solo en memoria mientras estés en el modo demo. Al importar una fecha de un amigo, sí se agrega a tus fechas reales de este navegador.':'Al servidor solo van tu nombre visible, tu código, tus amistades, las fechas de los ramos que marques como compartidos y tus sesiones de estudio.'} El check-in, la energía, el ánimo, el sueño, el diario, las notas y las calificaciones <b>nunca salen de este navegador</b>.</p>
+  <p class="mute">${socialDemoActive()?'Estos amigos, sesiones y fechas viven solo en memoria mientras estés en el modo demo. Al importar una fecha de un amigo, sí se agrega a tus fechas reales de este navegador.':'Al servidor solo van tu correo, tu nombre visible, tu código, tus amistades, las fechas de los ramos que marques como compartidos y tus sesiones de estudio.'} El check-in, la energía, el ánimo, el sueño, el diario, las notas y las calificaciones <b>nunca salen de este navegador</b>.</p>
   ${SOC.error?`<div class="banner info">No se pudo actualizar: ${esc(SOC.error)}. Estás viendo la información guardada en memoria.</div>`:''}
   <div class="row"><button class="lnk" onclick="socialLogout()">Cerrar sesión</button>
     <button class="lnk soc-danger" onclick="socialDeleteAccount()">Eliminar mi cuenta y mis datos del servidor</button></div>

@@ -54,12 +54,12 @@ const fs=require('fs');
   ok('aviso de modo demo visible',(await p.textContent('#app')).includes(aviso));
   ok('activar demo no contacta a ningún servidor',external.length===0,String(external.length));
 
-  await p.fill('#soc-email','cualquiera@correo.cl');await p.click('text=Enviar código');
-  await p.waitForSelector('#soc-code-otp');
-  ok('login demo acepta cualquier correo',(await p.textContent('#app')).includes('cualquier correo'));
-  await p.fill('#soc-code-otp','999999');await p.click('text=Ingresar código');
+  ok('login demo explica que cualquier correo funciona',(await p.textContent('#app')).includes('cualquier correo'));
+  ok('en modo demo no se ofrece probar conexión',!(await p.locator('text=Probar conexión').count()));
+  await p.fill('#soc-email','cualquiera@correo.cl');await p.fill('#soc-pass','cualquier-clave');
+  await p.locator('form.soc-flow button[type=submit]').click();
   await p.waitForSelector('#soc-name',{timeout:10000});
-  ok('login demo acepta cualquier código de 6 dígitos',true);
+  ok('login demo acepta cualquier correo y contraseña',true);
   await p.fill('#soc-name','Yo demo');await p.click('text=Crear mi perfil');
   ok('perfil demo listo',await waitFor(()=>p.evaluate(()=>SOC.ready&&!!SOC.profile)));
 

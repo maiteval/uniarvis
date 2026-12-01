@@ -52,13 +52,12 @@ const SocialMock=(function(){
     opt=opt||{};
     const u=new URL(path,'https://demo.local'),p=u.pathname,params=u.searchParams,
       method=String(opt.method||'GET').toUpperCase(),body=opt.body;
-    if(p==='/auth/v1/otp'&&method==='POST')return Promise.resolve({});
-    if(p==='/auth/v1/token'&&method==='POST')return Promise.resolve(auth(body&&body.email));
-    if(p==='/auth/v1/verify'&&method==='POST'){
-      const code=String((body&&body.token)||'').replace(/\s/g,'');
-      if(!/^\d{6}$/.test(code))return fail(400,'El código debe tener 6 dígitos.');
+    if(p==='/auth/v1/signup'&&method==='POST'){
+      if(String((body&&body.password)||'').length<8)return fail(422,'La contraseña debe tener al menos 8 caracteres.');
       return Promise.resolve(auth(body&&body.email));
     }
+    if(p==='/auth/v1/token'&&method==='POST')return Promise.resolve(auth(body&&body.email));
+    if(p==='/auth/v1/logout'&&method==='POST')return Promise.resolve(null);
     if(p==='/rest/v1/profiles'&&method==='GET'){
       const id=params.get('id')||'';
       if(id.startsWith('eq.'))return Promise.resolve(DB.profiles[id.slice(3)]?[DB.profiles[id.slice(3)]]:[]);

@@ -2,58 +2,63 @@
 
 Amigos es **opcional**. Si no haces estos pasos, la app sigue funcionando 100 % en tu navegador y la pestaña Amigos ofrece **Probar con datos de ejemplo**: un backend en memoria con amigos, invitaciones y fechas ficticias, sin ninguna petición de red. Solo si quieres usar amigos reales necesitas Supabase.
 
-## 1. Crear el proyecto
+## 1. Crear el proyecto (≈ 5 min)
 
-1. Entra a [supabase.com/dashboard](https://supabase.com/dashboard) y crea un proyecto nuevo.
-2. Espera a que termine de aprovisionarse. Guarda la contraseña de la base de datos en un lugar seguro (no la necesita la app).
-3. En **Authentication → Providers**, revisa que **Email** esté habilitado.
+1. Entra a [supabase.com/dashboard](https://supabase.com/dashboard), crea una cuenta gratuita y un proyecto nuevo.
+2. Nombre: por ejemplo `uarvis`. Región: **South America (São Paulo)**, la más cercana a Chile.
+3. Guarda la contraseña de la base de datos en un lugar seguro (la app no la necesita).
+4. Espera a que el proyecto termine de crearse (1–2 minutos).
 
-## 2. Ejecutar el esquema
+## 2. Ejecutar el esquema (≈ 2 min)
 
 1. En el proyecto, abre **SQL Editor → New query**.
-2. Pega todo el contenido de `supabase/schema.sql`.
-3. Presiona **Run**. El script se puede volver a ejecutar: usa `create table if not exists` y `drop policy if exists`.
+2. Copia y pega **todo** el contenido de `supabase/schema.sql`.
+3. Presiona **Run**. Debe terminar con «Success». Si Supabase muestra una advertencia sobre operaciones destructivas (por los `drop policy if exists`), confirma: el script se puede ejecutar más de una vez sin perder datos.
 
-Eso crea las cinco tablas de Amigos (`profiles`, `friendships`, `shared_events`, `study_sessions`, `session_invites`), las dos opcionales nuevas (`usage_events` y `feedback`), activa RLS en todas, crea los helpers y RPCs y deja la vista `usage_events_weekly`. Verifica en **Table Editor** que las tablas aparezcan y que RLS esté activo.
+Eso crea las tablas de Amigos (`profiles`, `friendships`, `shared_events`, `study_sessions`, `session_invites` y `friendship_tombstones`), las opcionales `usage_events` y `feedback`, activa RLS en todas, crea las funciones internas en el esquema `private` (que la API no expone), los RPCs y un trigger que crea el perfil y el código de amigo automáticamente al registrarse. En **Table Editor** deberías ver las tablas con la etiqueta de RLS activada.
 
-## 3. Plantilla de correo con código de 6 dígitos
+## 3. Configurar el inicio de sesión (≈ 2 min)
 
-La app usa OTP con código, no enlace mágico, para evitar problemas de redirección en la PWA instalada.
+La app usa **correo y contraseña**. Así no depende del correo de Supabase, que en el plan gratuito solo envía 2 mensajes por hora y solo a miembros de tu equipo.
 
-1. Ve a **Authentication → Email Templates → Confirm signup** (y también **Magic Link** si Supabase la usa para el OTP de ese proyecto).
-2. En el cuerpo del correo incluye el token explícitamente, por ejemplo:
+1. Ve a **Authentication → Sign In / Providers → Email**.
+2. Deja **Enable Email provider** activado.
+3. **Desactiva «Confirm email»**. Si queda activado, la cuenta se crea pero nadie puede entrar hasta confirmar un correo que probablemente no llegará.
+4. En **Minimum password length** pon `8`.
+5. Guarda.
 
-```html
-<h2>Tu código para entrar</h2>
-<p>Tu código de 6 dígitos es: <strong>{{ .Token }}</strong></p>
-<p>Si no fuiste tú, ignora este correo.</p>
-```
+Más adelante, si conectas un servicio de correo propio (SMTP), puedes volver a activar la confirmación y agregar «olvidé mi contraseña».
 
-3. Guarda el cambio. Comprueba que el correo llegue con el código visible.
+## 4. Copiar la URL y la clave publicable (≈ 2 min)
 
-Si Supabase te devuelve un enlace en vez de `token` en `/auth/v1/verify`, revisa que la plantilla incluya `{{ .Token }}` y que el proveedor Email esté configurado para OTP por código.
-
-## 4. Copiar la URL y la anon key
-
-1. En **Project Settings → API**, copia **Project URL** y **anon public** key.
-2. Abre `js/config.js` y completa:
+1. Arriba en el proyecto, toca **Connect** (o ve a **Project Settings → API Keys**).
+2. Copia la **Project URL** (`https://xxxx.supabase.co`) y la **Publishable key** (`sb_publishable_...`). Si tu proyecto solo muestra la clave antigua **anon public** (`eyJ...`), también sirve.
+3. Abre `js/config.js` y complétalo:
 
 ```js
 const SUPABASE_URL='https://TU_PROYECTO.supabase.co';
-const SUPABASE_ANON_KEY='TU_ANON_KEY_PUBLICA';
+const SUPABASE_ANON_KEY='sb_publishable_TU_CLAVE';
 ```
 
-3. Sube el archivo junto con el resto de la app. El service worker ya incluye `config.js` y `social.js` en su caché.
+4. Guarda, recarga la app, entra a **Social → Amigos** y toca **Probar conexión**. Debe decir «Conectado a Supabase».
 
-La **anon key es pública por diseño**: cualquiera que tenga la app puede verla. La seguridad no depende de secretos en el frontend, sino de las políticas **RLS** de `schema.sql` y de los RPCs `SECURITY DEFINER`. Nunca pongas la *service_role* key en el frontend.
+La clave publicable **es pública por diseño**: cualquiera que abra la app puede verla, y está bien subirla a GitHub. La seguridad la dan las reglas **RLS** de `schema.sql`. **Nunca** pongas en `config.js` la clave secreta (`sb_secret_...`) ni la `service_role`: la app se niega a usarlas.
 
-## 5. Cómo se usa
+## 5. Probar con dos cuentas (≈ 10 min)
 
-1. Entra a **Amigos** e inicia sesión con tu correo. Escribe el código de 6 dígitos del correo.
-2. La primera vez se pide el nombre visible (se propone el de tu perfil local) y se crea tu perfil con un código de amigo aleatorio de 8 letras.
-3. Comparte tu código o ingresa el de otra persona. Las solicitudes pendientes se aceptan o rechazan desde la misma pestaña.
-4. Para invitar a una sesión, crea la sesión con fecha, horario, ramo, lugar o enlace y nota, y marca a tus amigos.
-5. Para compartir fechas, activa el interruptor **Compartir las fechas de este ramo con mis amigos**. Solo se sincronizan título, tipo, fecha y nombre del ramo. Las fechas que importes de un amigo guardan su origen y no se reenvían.
+1. En tu navegador normal: **Social → Amigos → Crear cuenta** con tu nombre, un correo y una contraseña.
+2. En una **ventana de incógnito** (Ctrl + Shift + N): crea otra cuenta con otro correo.
+3. Copia el código de amigo de una cuenta e ingrésalo en la otra; acepta la solicitud.
+4. Crea una sesión de estudio e invita a la otra cuenta; acéptala desde la ventana de incógnito y revisa que aparezca en **Planificación → Semana**.
+5. Activa «Compartir las fechas de este ramo» en un ramo y revisa que la otra cuenta vea esas fechas.
+
+En **Authentication → Users** verás las cuentas creadas y en **Table Editor** las filas de cada tabla.
+
+## Cosas a tener en cuenta
+
+- **Proyecto pausado:** en el plan gratuito, Supabase pausa los proyectos tras una semana sin actividad. Si la app dice que no puede conectarse, entra al panel y toca **Restore project**. Antes de una presentación, abre la app el día anterior.
+- **Olvidé mi contraseña:** todavía no existe (necesita un servicio de correo). Mientras tanto puedes borrar al usuario desde **Authentication → Users** y crear la cuenta de nuevo.
+- **Modo demo:** si `config.js` queda vacío, Amigos ofrece **Probar con datos de ejemplo** sin ninguna petición de red.
 
 ## Métricas de uso y comentarios
 
@@ -67,7 +72,7 @@ Ambas funciones son opcionales y están **apagadas por defecto** en **Ajustes �
 
 ## Privacidad
 
-Si usas Amigos, se envían a Supabase: nombre visible, código de amigo, relaciones de amistad, fechas de los ramos que marques como compartidos y sesiones de estudio. Si activas estadísticas o envías un comentario, se añaden solo los campos enumerados arriba.
+Si usas Amigos, se envían a Supabase: tu correo y tu contraseña (Supabase la guarda protegida, nunca en texto plano), nombre visible, código de amigo, relaciones de amistad, fechas de los ramos que marques como compartidos y sesiones de estudio. Si activas estadísticas o envías un comentario, se añaden solo los campos enumerados arriba.
 
 **Nunca** se envían check-ins, energía, ánimo, sueño, diario, notas personales ni calificaciones: no hay tablas para esos datos en el esquema y el cliente no los incluye en ningún cuerpo de petición. La universidad y la carrera son opcionales; «Prefiero no decir» no se envía.
 

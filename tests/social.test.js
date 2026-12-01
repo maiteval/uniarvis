@@ -10,7 +10,7 @@ const fs=require('fs');
   const ME='11111111-1111-4111-8111-111111111111';
   const ANA='22222222-2222-4222-8222-222222222222';
   const BETO='33333333-3333-4333-8333-333333333333';
-  const DB={profiles:{},friendships:[],sessions:[],invites:[],shared:[],otp:null,seq:0};
+  const DB={profiles:{},friendships:[],sessions:[],invites:[],shared:[],users:{},otp:null,seq:0};
   DB.profiles[ANA]={id:ANA,display_name:'Ana',friend_code:'FRIENAAA'};
   DB.profiles[BETO]={id:BETO,display_name:'Beto',friend_code:'BETOAAAA'};
   DB.friendships.push({id:'fr-in-1',requester:BETO,addressee:ME,status:'pending'});
@@ -27,12 +27,22 @@ const fs=require('fs');
       let body=null;
       try{const raw=q.postData();if(raw)body=JSON.parse(raw)}catch(e){}
       requests.push({url:p,method,body,headers:q.headers()});
-      if(p==='/auth/v1/otp'&&method==='POST')return json(r,200,{});
-      if(p==='/auth/v1/token'&&method==='POST')return json(r,200,{access_token:'tk-'+(++DB.seq),refresh_token:'rf',expires_in:3600});
-      if(p==='/auth/v1/verify'&&method==='POST'){
-        if(body&&body.token==='123456')return json(r,200,{access_token:'tk-1',refresh_token:'rf-1',expires_in:3600,user:{id:ME,email:body.email}});
-        return json(r,400,{msg:'Código incorrecto.'});
+      if(p==='/auth/v1/settings'&&method==='GET')return json(r,200,{external:{email:true}});
+      if(p==='/auth/v1/signup'&&method==='POST'){
+        if(DB.users[body.email])return json(r,422,{code:422,error_code:'user_already_exists',msg:'User already registered'});
+        DB.users[body.email]=body.password;
+        // Imita el trigger de schema.sql: el servidor crea el perfil con el nombre de los metadatos.
+        DB.profiles[ME]={id:ME,display_name:body.data&&body.data.display_name,friend_code:'YOYOYOYO'};
+        return json(r,200,{access_token:'tk-1',refresh_token:'rf-1',expires_in:3600,user:{id:ME,email:body.email}});
       }
+      if(p==='/auth/v1/token'&&method==='POST'){
+        if(params.get('grant_type')==='password'){
+          if(DB.users[body.email]!==body.password)return json(r,400,{code:400,error_code:'invalid_credentials',msg:'Invalid login credentials'});
+          return json(r,200,{access_token:'tk-'+(++DB.seq),refresh_token:'rf',expires_in:3600,user:{id:ME,email:body.email}});
+        }
+        return json(r,200,{access_token:'tk-'+(++DB.seq),refresh_token:'rf',expires_in:3600});
+      }
+      if(p==='/auth/v1/logout'&&method==='POST')return empty(r);
       if(p==='/rest/v1/profiles'&&method==='GET'){
         const id=params.get('id')||'';
         if(id.startsWith('eq.'))return json(r,200,DB.profiles[id.slice(3)]?[DB.profiles[id.slice(3)]]:[]);
@@ -147,7 +157,8 @@ const fs=require('fs');
   await setup(ctx);
   const p=await ctx.newPage();
   p.on('pageerror',e=>errs.push('pageerror: '+e.message));
-  p.on('console',m=>{if(m.type()==='error')errs.push('console: '+m.text())});
+  // El 400 de la contraseña incorrecta es intencional: el navegador lo anota en consola.
+  p.on('console',m=>{if(m.type()==='error'&&!/status of 400/.test(m.text()))errs.push('console: '+m.text())});
   p.on('dialog',d=>d.accept());
   await p.goto(base);await onboard(p);
   const ids=await p.evaluate(()=>{
@@ -162,20 +173,32 @@ const fs=require('fs');
     return {c1:S.courses[0].id,c2:S.courses[1].id};
   });
   await open(p,'Social');
-  ok('configurado sin sesión pide correo',(await p.textContent('#app')).includes('Enviar código'));
+  const t0=await p.textContent('#app');
+  ok('configurado sin sesión ofrece iniciar sesión o crear cuenta',t0.includes('Iniciar sesión')&&t0.includes('Crear cuenta')&&!!(await p.locator('#soc-pass').count()));
   ok('sin sesión no hay peticiones remotas',requests.filter(r=>r.url.startsWith('/auth')||r.url.startsWith('/rest')).length===0);
 
-  await p.fill('#soc-email','yo@correo.cl');await p.click('text=Enviar código');
-  await p.waitForSelector('#soc-code-otp');
-  const otp=requests.find(r=>r.url==='/auth/v1/otp');
-  ok('OTP con create_user y sin enlace mágico',!!otp&&otp.body.create_user===true&&otp.body.email==='yo@correo.cl',JSON.stringify(otp&&otp.body));
-  await p.fill('#soc-code-otp','123456');await p.click('text=Ingresar código');
-  await p.waitForSelector('#soc-name',{timeout:10000});
-  const ver=requests.find(r=>r.url==='/auth/v1/verify');
-  ok('verificación con tipo email y código de 6 dígitos',!!ver&&ver.body.type==='email'&&ver.body.token==='123456',JSON.stringify(ver&&ver.body));
-  await p.fill('#soc-name','Yo');await p.click('text=Crear mi perfil');
+  await p.click('text=Probar conexión');
+  ok('probar conexión confirma que Supabase responde',await waitFor(async()=>(await p.textContent('#app')).includes('Conectado a Supabase')));
+
+  await p.fill('#soc-email','yo@correo.cl');await p.fill('#soc-pass','clave-mala');
+  await p.locator('form.soc-flow button[type=submit]').click();
+  ok('contraseña incorrecta muestra un mensaje claro',await waitFor(async()=>(await p.textContent('#app')).includes('Correo o contraseña incorrectos')));
+
+  await p.click('button[role=tab]:has-text("Crear cuenta")');
+  await p.fill('#soc-name','Yo');await p.fill('#soc-email','yo@correo.cl');
+  await p.fill('#soc-pass','clave-segura-1');await p.fill('#soc-pass2','otra-distinta');
+  await p.locator('form.soc-flow button[type=submit]').click();
+  ok('avisa si las contraseñas no coinciden',(await p.textContent('#app')).includes('no coinciden')&&!requests.some(r=>r.url==='/auth/v1/signup'));
+  await p.fill('#soc-pass','clave-segura-1');await p.fill('#soc-pass2','clave-segura-1');
+  await p.locator('form.soc-flow button[type=submit]').click();
   const ready=await waitFor(()=>p.evaluate(()=>SOC.ready&&!!SOC.profile));
-  ok('perfil creado con código de amigo',ready&&(await p.evaluate(()=>SOC.profile.friend_code.length===8&&SOC.profile.display_name==='Yo')));
+  const sign=requests.find(r=>r.url==='/auth/v1/signup');
+  ok('registro con correo, contraseña y nombre visible en metadatos',!!sign&&sign.body.email==='yo@correo.cl'&&sign.body.password==='clave-segura-1'&&sign.body.data&&sign.body.data.display_name==='Yo',JSON.stringify(sign&&sign.body&&Object.keys(sign.body)));
+  ok('el perfil lo crea el servidor (sin POST a profiles)',ready&&(await p.evaluate(()=>SOC.profile.friend_code==='YOYOYOYO'&&SOC.profile.display_name==='Yo'))&&!requests.some(r=>r.url==='/rest/v1/profiles'&&r.method==='POST'));
+  const authReqs=requests.filter(r=>r.url.startsWith('/auth/v1/')&&r.url!=='/auth/v1/logout');
+  ok('sin sesión no se envía la clave en Authorization (compatible con sb_publishable)',authReqs.length>0&&authReqs.every(r=>!r.headers.authorization),authReqs.map(r=>r.url+':'+(r.headers.authorization||'-')).join(' '));
+  const restReqs=requests.filter(r=>r.url.startsWith('/rest/v1/'));
+  ok('con sesión se envía el token del usuario',restReqs.length>0&&restReqs.every(r=>/^Bearer tk-/.test(r.headers.authorization||'')));
   ok('sesión guardada fuera del estado S',await p.evaluate(()=>!JSON.stringify(S).includes('access_token')&&!!localStorage.getItem('entrenador-academico-social-v1')));
 
   await p.fill('#soc-add-code','FRIENAAA');await p.click('text=Enviar solicitud');
@@ -203,7 +226,7 @@ const fs=require('fs');
   await p.check('input[name="ss-guest"][value="'+ANA+'"]');
   await p.click('text=Crear sesión');
   ok('sesión creada e invitación enviada',await waitFor(()=>DB.sessions.some(s=>s.title==='Repasar certamen')&&DB.invites.some(i=>i.user_id===ANA)));
-  DB.sessions.push({id:'s-ana',host:ANA,title:'Sesión de Ana',course_name:'Cálculo III',date:await p.evaluate(()=>today()),start_time:'20:00',end_time:'20:30',place:'Biblioteca',note:null});
+  DB.sessions.push({id:'s-ana',host:ANA,title:'Sesión de Ana',course_name:'Cálculo III',date:await p.evaluate(()=>today()),start_time:'20:00:00',end_time:'20:30:00',place:'Biblioteca',note:null});
   DB.invites.push({session_id:'s-ana',user_id:ME,status:'invited'});
   await p.click('text=Actualizar');
   await waitFor(()=>p.evaluate(()=>SOC.sessions.some(s=>s.title==='Sesión de Ana')));
@@ -219,6 +242,7 @@ const fs=require('fs');
   await open(p,'Planificación','Hoy');
   const hoy=await p.textContent('#app');
   ok('aviso de sesión en Hoy',hoy.includes('sesión de Cálculo III con Ana'));
+  ok('horas del servidor se muestran como HH:MM',hoy.includes('20:00–20:30')&&!hoy.includes('20:00:00'));
   const anaSes=DB.sessions.find(s=>s.title==='Sesión de Ana');
   anaSes.start_time='23:30';anaSes.end_time='23:59';
   DB.sessions.find(s=>s.title==='Repasar certamen').start_time='00:00';
