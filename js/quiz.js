@@ -322,11 +322,12 @@ async function delQuiz(id){
 
 /* ---------- Juego (estilo trivia con ruleta) ---------- */
 const QZ_CATS={
-  definicion:{label:'Definición',color:'#3b82f6',dark:'#1e40af',icon:'📘'},
-  concepto:{label:'Concepto',color:'#8b5cf6',dark:'#5b21b6',icon:'💡'},
-  completar:{label:'Completar',color:'#10b981',dark:'#047857',icon:'✏️'},
-  vf:{label:'Verdadero o falso',color:'#ec4899',dark:'#9d174d',icon:'⚖️'},
-  tema:{label:'Tema',color:'#f59e0b',dark:'#b45309',icon:'🧭'}
+  // Colores lisos de la familia de Arvis (azul de su cuerpo + tonos de apoyo).
+  definicion:{label:'Definición',color:'#3b6df0',dark:'#2a55c9',icon:'📘'},
+  concepto:{label:'Concepto',color:'#7255e6',dark:'#5a3fc7',icon:'💡'},
+  completar:{label:'Completar',color:'#13956a',dark:'#0e7553',icon:'✏️'},
+  vf:{label:'Verdadero o falso',color:'#e0456b',dark:'#b83455',icon:'⚖️'},
+  tema:{label:'Tema',color:'#c46f1e',dark:'#9e5814',icon:'🧭'}
 };
 const QZ_ORDER=['definicion','concepto','completar','vf','tema'];
 const QZ_SAY={
@@ -407,6 +408,16 @@ function qzFinish(){
   render();
 }
 function quitQuiz(){qzStopTimer();qzGame=null;render()}
+/* Pantalla completa: mientras se juega, la trivia tapa toda la app (header, navegación, ayuda y chat). */
+function qzSyncFullscreen(){
+  const on=!!qzGame&&typeof tab!=='undefined'&&tab==='pregunta';
+  document.body.classList.toggle('qz-fullscreen',on);
+}
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||!document.body.classList.contains('qz-fullscreen'))return;
+  if(document.querySelector('.modal-backdrop:not([hidden])'))return; // un diálogo abierto se cierra primero
+  e.preventDefault();quitQuiz();
+});
 function qzWrongToFlashcards(){
   const s=qzGame&&qzCfg().sets.find(x=>x.id===qzGame.id);if(!s)return;
   const wrong=qzGame.answers.filter(a=>!a.ok).map(a=>s.questions[a.qi]);
@@ -451,7 +462,7 @@ function qzPlayHtml(){
   const hud=`<div class="qz-hud"><button class="qz-x" aria-label="Salir de la trivia" onclick="quitQuiz()">✕</button>${qzDotsHtml()}
     <span class="qz-pts" aria-label="Puntaje">★ ${qzGame.score}</span></div>`;
   if(qzGame.phase==='spin'||qzGame.phase==='spinning'){
-    return `<div class="qz-stage qz-stage-spin">${hud}
+    return `<div class="qz-stage qz-stage-spin" role="dialog" aria-modal="true" aria-label="Arvis pregunta">${hud}
       <p class="qz-count">Pregunta ${qzGame.i+1} de ${total}</p>
       ${qzBubble('energia',qzGame.say,70)}
       ${qzWheelHtml(qzGame.rot)}</div>`;
@@ -464,7 +475,7 @@ function qzPlayHtml(){
     return `<button class="${cls}" ${fb?'disabled':''} data-focus-id="qz-opt-${i}" onclick="qzAnswer(${i})"><span class="qz-letter" aria-hidden="true">${'ABCD'[i]}</span><span class="qz-opt-t">${esc(o)}</span></button>`;
   }).join('');
   const mood=fb?(last.ok?'celebrando':'preocupado'):'estudiando';
-  return `<div class="qz-stage" style="--cat:${cat.color};--cat-dark:${cat.dark}">${hud}
+  return `<div class="qz-stage" role="dialog" aria-modal="true" aria-label="Arvis pregunta" style="--cat:${cat.color};--cat-dark:${cat.dark}">${hud}
     <div class="qz-catbar"><span class="qz-cat-ic" aria-hidden="true">${cat.icon}</span>
       <span><b>${cat.label}</b><br><small>Pregunta ${qzGame.i+1} de ${total} · ${qzWhere(s,q.slide)}</small></span>
       ${fb?'':`<span class="qz-ring" id="qz-ring" style="--p:${(left/qzLimit(q)*100).toFixed(1)}" aria-hidden="true"><span id="qz-secs">${Math.ceil(left/1000)}</span></span>`}</div>
@@ -482,7 +493,7 @@ function qzEndHtml(){
   const msg=pct>=80?'¡Dominas esta presentación!':pct>=50?'Vas bien. Repasa las que fallaste y vuelve a jugar.':'Buen comienzo: repasa esas diapositivas y vuelve a intentarlo.';
   const porCat=QZ_ORDER.map(k=>{const a=qzGame.answers.filter(x=>x.kind===k);return a.length?`<li style="--c:${QZ_CATS[k].color}">${QZ_CATS[k].icon} ${QZ_CATS[k].label} <b>${a.filter(x=>x.ok).length}/${a.length}</b></li>`:''}).join('');
   const confeti=pct>=50&&!qzReduced()?`<div class="qz-confetti" aria-hidden="true">${Array.from({length:24},(_,i)=>`<i style="--x:${(i*37)%100}%;--d:${(i%6)*0.15}s;--c:${QZ_CATS[QZ_ORDER[i%5]].color}"></i>`).join('')}</div>`:'';
-  return `<div class="qz-stage qz-stage-end">${confeti}
+  return `<div class="qz-stage qz-stage-end" role="dialog" aria-modal="true" aria-label="Resultado de Arvis pregunta">${confeti}
     <h2 class="qz-end-title">Resultado</h2>
     ${qzBubble(pct>=80?'celebrando':pct>=50?'normal':'estudiando',msg,96)}
     <div class="qz-bigscore"><span>${qzGame.score}</span><small>puntos</small></div>
@@ -498,7 +509,7 @@ function qzEndHtml(){
 }
 function viewPregunta(){
   if(qzGame&&qzGame.phase!=='end'&&!qzCurrent())qzGame=null;
-  if(qzGame)return `${screenHelp('pregunta')}${qzGame.phase==='end'?qzEndHtml():qzPlayHtml()}`;
+  if(qzGame)return qzGame.phase==='end'?qzEndHtml():qzPlayHtml();
   qzStopTimer();
   const Q=qzCfg();
   const courses=S.courses.map(c=>`<option value="${c.id}" ${qzCourse===c.id?'selected':''}>${esc(c.name)}</option>`).join('');

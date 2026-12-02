@@ -1,6 +1,6 @@
 /* Service worker: permite instalar la app y usarla sin internet.
    Estrategia: red primero (siempre la última versión) y, si no hay conexión, lo guardado. */
-const CACHE = 'entrenador-academico-v21';
+const CACHE = 'entrenador-academico-v22';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/styles.css',
   'js/util.js', 'js/focus.js', 'js/ics.js', 'js/crypto.js', 'js/state.js', 'js/institutions.js', 'js/institution-data.js', 'js/evidence.js', 'js/personal.js', 'js/capacity.js', 'js/planner.js', 'js/topics.js', 'js/sesiones.js', 'js/wellbeing.js', 'js/arvis.js', 'js/logros.js',
@@ -10,7 +10,7 @@ const SHELL = [
   'icons/arvis/arvis-energia.svg', 'icons/arvis/arvis-normal.svg', 'icons/arvis/arvis-normal-quieto.svg', 'icons/arvis/arvis-celebrando.svg',
   'icons/arvis/arvis-estudiando.svg', 'icons/arvis/arvis-preocupado.svg', 'icons/arvis/arvis-cansado.svg', 'icons/arvis/arvis-descansando.svg',
   'icons/arvis/items/gorro-lana.svg', 'icons/arvis/items/birrete.svg', 'icons/arvis/items/gorro-dormir.svg', 'icons/arvis/items/corona-flores.svg',
-  'icons/arvis/items/lentes-sol.svg', 'icons/arvis/items/lentes-redondos.svg', 'icons/arvis/items/capa.svg', 'icons/arvis/items/mochila.svg',
+  'icons/arvis/items/lentes-sol.svg', 'icons/arvis/items/lentes-redondos.svg', 'icons/arvis/items/capa.svg', 'icons/arvis/items/mochila.svg', 'icons/arvis/items/mochila-frente.svg',
   'icons/arvis/items/audifonos.svg', 'icons/arvis/items/taza-cafe.svg', 'icons/arvis/items/lapiz-gigante.svg'
 ];
 

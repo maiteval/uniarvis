@@ -47,7 +47,7 @@ const ARVIS_ITEMS={
   'lentes-sol':{nombre:'Lentes de sol',articulo:'los',espacio:'cara',src:'icons/arvis/items/lentes-sol.svg'},
   'lentes-redondos':{nombre:'Lentes redondos',articulo:'los',espacio:'cara',src:'icons/arvis/items/lentes-redondos.svg'},
   capa:{nombre:'Capa',articulo:'la',espacio:'espalda',src:'icons/arvis/items/capa.svg'},
-  mochila:{nombre:'Mochila',articulo:'la',espacio:'espalda',src:'icons/arvis/items/mochila.svg'},
+  mochila:{nombre:'Mochila',articulo:'la',espacio:'espalda',src:'icons/arvis/items/mochila.svg',srcFront:'icons/arvis/items/mochila-frente.svg'},
   audifonos:{nombre:'Audífonos',articulo:'los',espacio:'mano',src:'icons/arvis/items/audifonos.svg'},
   'taza-cafe':{nombre:'Taza de café',articulo:'la',espacio:'mano',src:'icons/arvis/items/taza-cafe.svg'},
   'lapiz-gigante':{nombre:'Lápiz gigante',articulo:'el',espacio:'mano',src:'icons/arvis/items/lapiz-gigante.svg'}
@@ -63,19 +63,21 @@ function arvisFigura(estado,tamano,baseClass,equipadosOverride){
   const size=Number(tamano)>0?Number(tamano):96;
   const key=ARVIS_MENSAJES[estado]?estado:'normal';
   const eq=equipadosOverride||arvisConfig().equipados||{};
-  const layer=slot=>{
-    const id=eq[slot],item=id&&ARVIS_ITEMS[id];
-    return item&&item.espacio===slot&&id!=='capa'&&id!=='mochila'?`<img class="arvis-item" src="${item.src}" alt="">`:'';
-  };
-  const back=eq.espalda&&ARVIS_ITEMS[eq.espalda]?`<img class="arvis-item arvis-back" src="${ARVIS_ITEMS[eq.espalda].src}" alt="">`:'';
-  const cara=key==='estudiando'?'':layer('cara');
-  const mano=key==='estudiando'||key==='celebrando'?'':layer('mano');
+  const itemDe=slot=>{const id=eq[slot],item=id&&ARVIS_ITEMS[id];return item&&item.espacio===slot?item:null};
+  const img=(src,cls)=>`<img class="arvis-item${cls?' '+cls:''}" src="${src}" alt="">`;
+  // Capas: espalda (detrás del cuerpo) → cuerpo → tirantes/frente de espalda → cara → cabeza → mano.
+  const esp=itemDe('espalda');
+  const back=esp?img(esp.src,'arvis-back'):'';
+  const front=esp&&esp.srcFront?img(esp.srcFront,'arvis-front'):'';
+  const caraItem=key==='estudiando'?null:itemDe('cara');
+  const manoItem=key==='estudiando'||key==='celebrando'?null:itemDe('mano');
+  const cabezaItem=itemDe('cabeza');
   const bc=baseClass?' '+baseClass:'';
   // Con algo en la mano, Arvis no saluda: usa la versión quieta del estado normal.
-  const archivo=key==='normal'&&mano?'normal-quieto':key;
+  const archivo=key==='normal'&&manoItem?'normal-quieto':key;
   return `<span class="arvis-figura arvis-e-${key}" style="--arvis-size:${size}px">
-    <img class="arvis-base${bc}" src="icons/arvis/arvis-${archivo}.svg" alt="">
-    ${back}${layer('cabeza')}${cara}${mano}
+    ${back}<img class="arvis-base${bc}" src="icons/arvis/arvis-${archivo}.svg" alt="">
+    ${front}${caraItem?img(caraItem.src,'arvis-cara'):''}${cabezaItem?img(cabezaItem.src,'arvis-cabeza'):''}${manoItem?img(manoItem.src,'arvis-mano'):''}
   </span>`;
 }
 const arvisMovimientoReducido=()=>{

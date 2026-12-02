@@ -160,7 +160,7 @@ function renderCore(){
   finish();
   if(typeof maybeShowTour==='function')maybeShowTour();
 }
-function render(){renderCore();if(typeof instAuthSyncTimer==='function')instAuthSyncTimer();if(typeof chatSync==='function')chatSync()}
+function render(){renderCore();if(typeof qzSyncFullscreen==='function')qzSyncFullscreen();if(typeof instAuthSyncTimer==='function')instAuthSyncTimer();if(typeof chatSync==='function')chatSync()}
 let lastPlanDay=today();
 function checkNewDay(previous){
   const prev=previous||lastPlanDay,d=today();

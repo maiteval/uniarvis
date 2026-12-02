@@ -22,6 +22,7 @@ const path=require('path');
     ok('Herramientas tiene la pestaña Arvis pregunta',await p.locator('nav >> text="Arvis pregunta"').count()>0);
     ok('la ruta es #/herramientas/pregunta',p.url().endsWith('#/herramientas/pregunta'),p.url());
     ok('sin trivias muestra el estado vacío',(await p.textContent('#app')).includes('Aún no tienes trivias'));
+    ok('la portada de Arvis pregunta usa colores lisos',await p.evaluate(()=>[...document.querySelectorAll('.qz-hero,.qz-next,.qz-drop')].every(el=>!/(linear|radial)-gradient/.test(getComputedStyle(el).backgroundImage))));
 
     // Crear sin archivo
     await p.click('[data-focus-id="qz-create"]');
@@ -43,6 +44,14 @@ const path=require('path');
     await spin();
     ok('la ruleta cae en la categoría de la pregunta',await p.evaluate(()=>{const idx=QZ_ORDER.indexOf(qzCurrent().kind);return ((qzGame.rot+idx*72+36)%360+360)%360===0}));
     ok('el color de la pantalla corresponde a la categoría',await p.evaluate(()=>document.querySelector('.qz-stage').style.getPropertyValue('--cat')===QZ_CATS[qzCurrent().kind].color));
+    // Pantalla completa y paleta lisa
+    const fs=await p.evaluate(()=>{const r=document.querySelector('.qz-stage').getBoundingClientRect();
+      const hdr=document.querySelector('header');
+      return {body:document.body.classList.contains('qz-fullscreen'),x:r.left,y:r.top,w:r.width,h:r.height,W:window.innerWidth,H:window.innerHeight,
+        header:hdr?getComputedStyle(hdr).display:'none',scroll:getComputedStyle(document.body).overflow}});
+    ok('la trivia se abre en pantalla completa',fs.body&&Math.abs(fs.x)<1&&Math.abs(fs.y)<1&&Math.abs(fs.w-fs.W)<2&&Math.abs(fs.h-fs.H)<2,JSON.stringify(fs));
+    ok('en pantalla completa se ocultan el header y el scroll de fondo',fs.header==='none'&&fs.scroll==='hidden');
+    ok('la trivia usa colores lisos (sin degradados)',await p.evaluate(()=>[...document.querySelectorAll('.qz-stage,.qz-stage *')].every(el=>!/(linear|radial)-gradient/.test(getComputedStyle(el).backgroundImage))));
     const set=await p.evaluate(()=>qzCfg().sets[0]);
     ok('crea una trivia de 10 preguntas desde el PPTX',set&&set.questions.length===10&&set.tipo==='pptx',set&&set.questions.length);
     ok('la trivia queda asociada al ramo',set.courseId==='c1');
@@ -158,7 +167,12 @@ const path=require('path');
     ok('móvil sin scroll horizontal en la ruleta',await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
     await spin();
     ok('móvil sin scroll horizontal durante el juego',await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
-    await p.evaluate(()=>quitQuiz());
+    ok('en móvil la trivia también ocupa toda la pantalla',await p.evaluate(()=>{const r=document.querySelector('.qz-stage').getBoundingClientRect();return Math.abs(r.width-innerWidth)<2&&Math.abs(r.height-innerHeight)<2}));
+    await p.keyboard.press('Escape');await p.waitForTimeout(100);
+    ok('Escape sale de la trivia y quita la pantalla completa',await p.evaluate(()=>qzGame===null&&!document.body.classList.contains('qz-fullscreen')&&!document.querySelector('.qz-stage')));
+    await p.evaluate(()=>{startQuiz(qzCfg().sets[0].id);go('inicio')});await p.waitForTimeout(100);
+    ok('al cambiar de sección se quita la pantalla completa',await p.evaluate(()=>!document.body.classList.contains('qz-fullscreen')));
+    await p.evaluate(()=>{qzGame=null});
   }catch(e){res.push('ERROR DEL TEST '+e.message.split('\n')[0])}
   ok('sin errores de consola',errs.length===0,errs.join(' | '));
   console.log(res.join('\n'));
