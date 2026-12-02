@@ -1,15 +1,19 @@
 const CHAT_MAX_MSGS=60,CHAT_MAX_LEN=400;
-let chatOpen=false,chatMsgs=[],chatProposals={},chatBusy=false,chatWasAvailable=false;
+let chatOpen=false,chatMsgs=[],chatProposals={},chatBusy=false,chatWasAvailable=false,chatMode=null;
 
+// Institucional: IA simulada (ArvisIA). Personal: IA real con Gemini (js/ia-real.js), si Supabase está configurado.
+const chatPersonal=()=>typeof iaRealModo==='function'&&iaRealModo();
 function chatAvailable(){
   if(typeof LOCKED!=='undefined'&&LOCKED)return false;
-  if(typeof isInstitutional!=='function'||!isInstitutional())return false;
+  const inst=typeof isInstitutional==='function'&&isInstitutional();
+  if(!inst&&!(chatPersonal()&&iaRealConfigurado()))return false;
   if(!S||!S.profile||!S.profile.name)return false;
   if(typeof InstitutionalFlow!=='undefined'&&InstitutionalFlow.get())return false;
   if(typeof instImport!=='undefined'&&instImport)return false;
   return true;
 }
 function chatBrain(mensaje,historial){
+  if(chatPersonal())return iaRealChat(mensaje,historial);
   return typeof ArvisIA!=='undefined'?ArvisIA.chat(mensaje,historial):Promise.resolve(null);
 }
 function chatRunProposal(pid){
@@ -95,7 +99,7 @@ function chatPush(m){
 }
 function chatSay(r){
   const m={from:'arvis',estado:r.estado||'normal',text:r.texto||r.text||'',list:r.lista||r.list||[],
-    actions:r.acciones||r.actions||[],suggest:!!(r.sugerir||r.suggest),pregunta:r.pregunta||null,resumen:!!r.resumen};
+    actions:r.acciones||r.actions||[],suggest:!!(r.sugerir||r.suggest),pregunta:r.pregunta||null,resumen:!!r.resumen,local:!!r.local};
   if(r.propuesta||r.propose){const pid=uid();chatProposals[pid]={...(r.propuesta||r.propose),done:false};m.proposal=pid}
   chatPush(m);chatRender();
 }
@@ -107,7 +111,10 @@ async function chatSend(text){
   try{r=await chatBrain(msg,chatMsgs)}catch(e){r={texto:'Algo falló de mi lado. ¿Lo intentas de nuevo?'}}
   chatBusy=false;
   if(!r||!chatAvailable())return;
+  // Si la respuesta no vino de la IA (falta sesión, permiso o hubo un error), ese mensaje no entra al historial.
+  if(r.local){const u=[...chatMsgs].reverse().find(m=>m.from==='yo');if(u)u.local=true}
   chatSay(r);
+  (r.masPropuestas||[]).forEach(p=>chatSay({texto:'¿Hago también esto?',propuesta:p}));
   if(r.navegar)go(r.navegar);
 }
 function chatSubmit(ev){
@@ -121,8 +128,15 @@ function chatToggle(force){
   chatOpen=typeof force==='boolean'?force:!chatOpen;
   document.body.classList.toggle('chat-open',chatOpen);
   if(chatOpen&&!chatMsgs.length){
-    const inst=currentInstitution();
-    chatSay({texto:`¡${holaNombre()}! Soy Arvis, tu asistente de ${inst?inst.short:'tu universidad'}. Puedo ayudarte a organizarte y resolver dudas de la app.`,sugerir:true});
+    if(chatPersonal()){
+      const listo=iaConsentida()&&iaSesion();
+      chatSay({local:true,sugerir:listo,texto:`¡${holaNombre()}! Soy Arvis. Puedo ayudarte a organizar tu semana, revisar tus fechas y notas, y resolver dudas de la app.`});
+      if(!iaSesion())chatSay({local:true,texto:'Para conversar conmigo necesitas iniciar sesión en Social (la misma cuenta de Amigos).',acciones:[{label:'Ir a Amigos',go:'amigos'}]});
+      else if(!iaConsentida())chatSay(iaPedirPermiso());
+    }else{
+      const inst=currentInstitution();
+      chatSay({texto:`¡${holaNombre()}! Soy Arvis, tu asistente de ${inst?inst.short:'tu universidad'}. Puedo ayudarte a organizarte y resolver dudas de la app.`,sugerir:true});
+    }
   }
   chatRender();
   if(chatOpen){const i=document.getElementById('chat-input');if(i)try{i.focus()}catch(e){}}
@@ -138,7 +152,8 @@ function chatMsgHtml(m){
   const list=m.list&&m.list.length?`<ul>${m.list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
   const p=m.proposal&&chatProposals[m.proposal];
   const prop=p&&!p.done?`<div class="chat-actions"><button class="btn" type="button" onclick="chatRunProposal('${esc(m.proposal)}')">${esc(p.label)}</button><button class="btn sec" type="button" onclick="chatCancelProposal('${esc(m.proposal)}')">No, gracias</button></div>`:'';
-  const acts=m.actions&&m.actions.length?`<div class="chat-actions">${m.actions.map(a=>a.fn?
+  const acts=m.actions&&m.actions.length?`<div class="chat-actions">${m.actions.map(a=>a.fn&&a.boton?
+    `<button class="btn${a.boton==='sec'?' sec':''}" type="button" onclick="${esc(a.fn)}()">${esc(a.label)}</button>`:a.fn?
     `<button class="lnk" type="button" onclick="${esc(a.fn)}()">${esc(a.label)} →</button>`:
     `<button class="lnk" type="button" onclick="go('${esc(a.go)}')">${esc(a.label)} →</button>`).join('')}</div>`:'';
   const q=m.pregunta&&m.pregunta.opciones&&m.pregunta.opciones.length?`<div class="chat-sug" role="group" aria-label="${esc(m.pregunta.texto)}">${m.pregunta.opciones.map(o=>
@@ -149,7 +164,7 @@ function chatMsgHtml(m){
 function chatRender(){
   const root=document.getElementById('chat-root');if(!root)return;
   if(!chatAvailable()){root.innerHTML='';chatOpen=false;document.body.classList.remove('chat-open');return}
-  const inst=currentInstitution();
+  const inst=currentInstitution(),personal=chatPersonal();
   let fab=document.getElementById('chat-fab');
   if(!fab){
     root.innerHTML=`<button id="chat-fab" class="chat-fab" type="button" aria-controls="chat-panel" onclick="chatToggle()">${chatAvatar('normal')}<span class="chat-fab-txt">Pregúntale a Arvis</span></button><div id="chat-panel-wrap"></div>`;
@@ -162,9 +177,12 @@ function chatRender(){
   if(!chatOpen){wrap.innerHTML='';return}
   const prev=document.getElementById('chat-input'),draftTxt=prev?prev.value:'',hadFocus=prev&&document.activeElement===prev;
   wrap.innerHTML=`<section id="chat-panel" class="chat-panel" role="dialog" aria-label="Chat con Arvis">
-    <header class="chat-head">${chatAvatar('normal')}<div class="chat-heading"><b>Arvis · Asistente ${esc(inst.short)}</b></div>
+    ${personal?`<header class="chat-head">${chatAvatar('normal')}<div class="chat-heading"><b>Arvis · Tu asistente</b></div>
+      <span class="tag ai-real-tag" title="Respuestas generadas con Gemini, la IA de Google">IA · Gemini</span><button class="icon-btn" type="button" aria-label="Cerrar chat" onclick="chatToggle(false)">✕</button></header>
+    <p class="chat-note">Respuestas con IA de Google (Gemini). Solo se envían tus ramos, notas, próximas fechas y tareas de hoy; nunca tu bienestar. Arvis puede equivocarse: revisa antes de confirmar. La conversación se borra al recargar.</p>`
+    :`<header class="chat-head">${chatAvatar('normal')}<div class="chat-heading"><b>Arvis · Asistente ${esc(inst.short)}</b></div>
       <span class="tag inst-example">Prototipo</span><span class="tag inst-example ai-demo-tag" title="Respuestas generadas en tu dispositivo, sin IA real" aria-label="Respuestas generadas en tu dispositivo, sin IA real">IA · demo</span><button class="icon-btn" type="button" aria-label="Cerrar chat" onclick="chatToggle(false)">✕</button></header>
-    <p class="chat-note">Demo sin IA real: las respuestas se generan en tu dispositivo y no se envía nada. La conversación se borra al recargar.</p>
+    <p class="chat-note">Demo sin IA real: las respuestas se generan en tu dispositivo y no se envía nada. La conversación se borra al recargar.</p>`}
     <div class="chat-log" id="chat-log" role="log" aria-live="polite">${chatMsgs.map(chatMsgHtml).join('')}${chatBusy?`<div class="chat-msg arvis">${chatAvatar('normal')}<div class="chat-bub chat-typing" role="status" aria-label="Arvis está pensando"><span></span><span></span><span></span><em>Arvis está pensando…</em></div></div>`:''}</div>
     <form class="chat-form" onsubmit="return chatSubmit(event)">
       <label class="sr-only" for="chat-input">Escribe tu mensaje</label>
@@ -183,9 +201,14 @@ document.addEventListener('keydown',e=>{
   chatToggle(false);
 });
 function chatSync(){
-  const ok=chatAvailable();
-  if(!ok&&chatWasAvailable){chatMsgs=[];chatProposals={};chatOpen=false;if(typeof ArvisIA!=='undefined'&&ArvisIA.reset)ArvisIA.reset()}
-  chatWasAvailable=ok;
+  const ok=chatAvailable(),modo=chatPersonal()?'personal':'institucional';
+  // Al dejar de estar disponible o al cambiar de modo se borra la conversación (no se mezclan IA real y simulada).
+  if((!ok&&chatWasAvailable)||(ok&&chatMode&&chatMode!==modo)){
+    chatMsgs=[];chatProposals={};chatOpen=false;document.body.classList.remove('chat-open');
+    const r=document.getElementById('chat-root');if(r)r.innerHTML='';
+    if(typeof ArvisIA!=='undefined'&&ArvisIA.reset)ArvisIA.reset();
+  }
+  chatWasAvailable=ok;chatMode=ok?modo:null;
   document.body.classList.toggle('has-chat',ok);
   if(!ok)document.body.classList.remove('chat-open');
   const root=document.getElementById('chat-root');

@@ -380,7 +380,7 @@ function cleanState(j){
   c.settings={min:int15(ss.min)?ss.min:60,sessionMin:[45,60,90].indexOf(ss.sessionMin)>=0?ss.sessionMin:60,
     maxSessions:Number.isInteger(ss.maxSessions)&&ss.maxSessions>=1&&ss.maxSessions<=4?ss.maxSessions:2,
     paceFactor:Number.isFinite(ss.paceFactor)?clamp(ss.paceFactor,0.7,1.4):1,
-    theme:themeOk(ss.theme)?ss.theme:'cian',themeTouched:ss.themeTouched===true,mode:modeOk(ss.mode)?ss.mode:'light',style:styleOk(ss.style)?ss.style:'calma',arvis:cleanArvisConfig(ss.arvis),chronotype:chronotypeOk(ss.chronotype)?ss.chronotype:'no_se'};
+    theme:themeOk(ss.theme)?ss.theme:'cian',themeTouched:ss.themeTouched===true,mode:modeOk(ss.mode)?ss.mode:'light',style:styleOk(ss.style)?ss.style:'calma',arvis:cleanArvisConfig(ss.arvis),chronotype:chronotypeOk(ss.chronotype)?ss.chronotype:'no_se',iaConsent:RX.date.test(ss.iaConsent||'')?ss.iaConsent:null};
   const a=j.account&&typeof j.account==='object'&&!Array.isArray(j.account)?j.account:null;
   const known=a&&(a.type==='personal'||a.type==='institucional');
   const knownInst=known&&a.type==='institucional'&&institutionById(a.institutionId);

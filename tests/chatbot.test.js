@@ -1,4 +1,4 @@
-// Chat con Arvis: solo en modo institucional, sin red y con acciones confirmadas.
+// Chat con Arvis en modo institucional (IA simulada): sin red y con acciones confirmadas. El modo Personal usa IA real (tests/ia-real.test.js).
 const {chromium}=require('playwright');
 const fs=require('fs');
 
@@ -33,8 +33,8 @@ const fs=require('fs');
   const settled=async()=>{await p.waitForFunction(()=>!chatBusy&&!document.querySelector('.chat-typing'),null,{timeout:5000});await p.waitForTimeout(40)};
   const say=async m=>{await send(m);await settled();return last()};
 
-  ok('modo Personal no muestra ni monta el chat',await p.locator('#chat-fab').count()===0&&
-    await p.evaluate(()=>document.getElementById('chat-root').innerHTML===''&&!document.body.classList.contains('has-chat')));
+  ok('modo Personal muestra el chat con IA real (sin enviar nada hasta que se use)',await p.locator('#chat-fab').count()===1&&
+    await p.evaluate(()=>document.body.classList.contains('has-chat')));
 
   await p.evaluate(async()=>{linkInstitution('udec','ana@udec.cl',await makeInstAuth('Clave1234'));instSessionSet();render()});
   ok('modo Institucional muestra el botón flotante con Arvis',await p.locator('#chat-fab').count()===1&&
@@ -183,8 +183,7 @@ const fs=require('fs');
     await p.locator('#chat-fab img.chat-av').count()===0&&await p.locator('#chat-fab .chat-av-txt').count()===1);
 
   await p.evaluate(()=>{unlinkInstitution();render()});
-  ok('al volver a Personal desaparece y borra la conversación',await p.locator('#chat-fab').count()===0&&
-    await p.evaluate(()=>chatMsgs.length===0&&chatOpen===false&&document.getElementById('chat-root').innerHTML===''));
+  ok('al volver a Personal borra la conversación simulada',await p.evaluate(()=>chatMsgs.length===0&&chatOpen===false&&chatPersonal()));
 
   ok('sin peticiones de red externas',external.length===0,external.slice(0,3).join(' | '));
   ok('sin errores en consola',errs.length===0,errs.join(' | '));

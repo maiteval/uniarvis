@@ -866,7 +866,8 @@ function viewPrivacidad(){
     <ul style="margin:0 0 10px 18px;padding:0">
       <li>Por defecto todo se guarda <b>solo en este navegador</b> y la app no hace peticiones externas. Puedes usarla siempre sin cuenta.</li>
       <li>Si activas la sección <i>Amigos</i> y creas una cuenta, al servidor van <b>solo</b> tu correo y tu contraseña (guardada protegida, solo para iniciar sesión), tu nombre visible, tu código de amigo, tus relaciones de amistad, las fechas de los ramos que marques explícitamente como compartidos y tus sesiones de estudio. Si usas <i>Estudiar juntos</i>, también la sala (título y ramo), quién participa, el estado del reloj y los accesorios equipados de tu Arvis (nunca su ánimo).</li>
-      <li>Los datos de bienestar (check-in, energía, ánimo, sueño, diario, notas personales y calificaciones) <b>nunca salen de este dispositivo</b>: no hay ninguna tabla para ellos en el servidor.</li>
+      <li>Los datos de bienestar (check-in, energía, ánimo, sueño, diario y notas personales) <b>nunca salen de este dispositivo</b>: no hay ninguna tabla para ellos en el servidor.</li>
+      <li>Tus calificaciones tampoco se guardan en el servidor. Solo si aceptas el <i>chat de Arvis con IA</i> (modo Personal), cada mensaje envía a Gemini, la IA de Google, tus ramos, calificaciones, próximas fechas y tareas de hoy para poder responderte; no se guardan en Supabase. Puedes retirar ese permiso en <i>Ajustes → Tema</i>.</li>
       <li>${KEYOBJ?'Tus datos locales están cifrados con tu contraseña.':'Por defecto los datos locales no están cifrados: si compartes este equipo, activa el cifrado con contraseña (más abajo) o borra tus datos de bienestar.'}</li>
       <li>El lector de PDF viene incluido: tu archivo <b>no se sube</b>, se lee dentro de tu navegador. Los horarios .ics también se leen solo en tu navegador.</li>
       <li>Para borrar lo que sí se guarda en el servidor, ve a <i>Amigos → Eliminar mi cuenta y mis datos del servidor</i>. Eso no borra tus datos locales.</li>
@@ -924,6 +925,12 @@ function viewTema(){
     <p class="mute" style="margin:6px 0 0">Aparece en el inicio y en algunos momentos clave. Si lo apagas, la app sigue igual que antes.</p>
     <button class="btn sec" type="button" style="margin-top:10px" onclick="go('arvis')">Personalizar a Arvis</button>
   </div>
+  ${typeof iaRealModo==='function'&&iaRealModo()&&iaRealConfigurado()?`<div class="card" id="ia-ajustes"><h3>Chat de Arvis con IA</h3>
+    ${iaConsentida()?`<label class="mute"><input type="checkbox" checked onchange="if(!this.checked)iaRetirarPermiso()"> Permitir que Arvis use Gemini (IA de Google) para responder</label>
+    <p class="mute" style="margin:6px 0 0">Aceptaste el ${dshort(S.settings.iaConsent)}. Se envían tus ramos, notas, próximas fechas y tareas de hoy; nunca tu check-in, ánimo, sueño ni diario. Si lo desactivas, el chat te pedirá permiso de nuevo.</p>`
+    :`<p class="mute" style="margin:0">Aún no has dado permiso. Abre el chat de Arvis para leer qué se envía y decidir.</p>
+    <button class="btn sec" type="button" style="margin-top:10px" onclick="chatToggle(true)">Abrir el chat</button>`}
+  </div>`:''}
   <div class="card"><h3>Vista previa</h3>
     <div class="preview">
       <div class="preview-head"><span aria-hidden="true" class="dot" style="background:var(--accent)"></span><b>U.A.R.V.I.S.</b></div>

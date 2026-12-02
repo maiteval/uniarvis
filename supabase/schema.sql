@@ -4,7 +4,8 @@
 -- La clave publicable (sb_publishable_... o la anon antigua) es pública: la seguridad la dan
 -- las políticas RLS de abajo. Las funciones internas viven en el esquema "private", que la API no expone.
 -- Los datos de bienestar (check-in, energía, ánimo, sueño, diario, notas, calificaciones)
--- NO tienen tabla aquí y nunca se envían desde la app.
+-- NO tienen tabla aquí. Bienestar nunca se envía desde la app; calificaciones solo pasan (sin guardarse)
+-- por la Edge Function arvis-chat si el estudiante acepta el chat con IA (ver docs/SUPABASE.md, sección 7).
 
 grant usage on schema public to anon;
 
@@ -873,3 +874,33 @@ group by 1, 2, 3;
 comment on view public.usage_events_weekly is 'Usuarios únicos por semana, evento y universidad (solo service_role).';
 revoke all on public.usage_events_weekly from public, anon, authenticated;
 grant select on public.usage_events_weekly to service_role;
+
+-- ===================== Chat de Arvis con IA real (modo Personal) =====================
+-- Cupo diario de mensajes por usuario. Solo lo usa la Edge Function "arvis-chat" con la service_role:
+-- RLS activado y sin políticas, así que la app (anon/authenticated) no puede leerla ni escribirla.
+-- No guarda mensajes ni datos de la conversación: solo cuántos mensajes usó cada cuenta por día.
+-- Si ya ejecutaste el resto del archivo, basta con pegar desde aquí hasta el final en el SQL Editor.
+create table if not exists public.ai_usage (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  dia date not null,
+  usados int not null default 0 check (usados >= 0),
+  primary key (user_id, dia)
+);
+alter table public.ai_usage enable row level security;
+revoke all on public.ai_usage from public, anon, authenticated;
+grant select, insert, update, delete on public.ai_usage to service_role;
+
+-- Suma 1 al cupo de hoy si queda espacio. Devuelve true si se pudo (y el mensaje sigue), false si ya llegó al límite.
+create or replace function public.ai_usage_consumir(p_user uuid, p_dia date, p_limite int)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  insert into public.ai_usage (user_id, dia, usados) values (p_user, p_dia, 1)
+  on conflict (user_id, dia) do update set usados = public.ai_usage.usados + 1
+    where public.ai_usage.usados < p_limite
+  returning usados into n;
+  delete from public.ai_usage where dia < p_dia - 7;
+  return n is not null;
+end $$;
+revoke all on function public.ai_usage_consumir(uuid, date, int) from public, anon, authenticated;
+grant execute on function public.ai_usage_consumir(uuid, date, int) to service_role;

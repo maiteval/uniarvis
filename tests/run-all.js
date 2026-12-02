@@ -55,6 +55,7 @@ server.listen(0, '127.0.0.1', async () => {
     await run('inst-auth.test.js', [base, path.join(out, 'inst-auth')]),             // verificación y contraseña institucional
     await run('entrada.test.js', [base, path.join(out, 'entrada')]),                 // elección de modo y migración de entrada
     await run('chatbot.test.js', [base, path.join(out, 'chatbot')]),                // chat con Arvis (prototipo)
+    await run('ia-real.test.js', [base, path.join(out, 'ia-real')]),                // chat con IA real en modo Personal (función simulada)
     await run('ia-semana.test.js', [base, path.join(out, 'ia-semana')]),             // IA simulada y resumen semanal
     await run('ia-estudio.test.js', [base, path.join(out, 'ia-estudio')]),
     await run('ia-planificacion.test.js', [base]),                                     // planificación por temas (institucional)

@@ -64,6 +64,26 @@ En **Authentication → Users** verás las cuentas creadas y en **Table Editor**
 - Al servidor van el título y ramo de la sala, quién participa, el estado del reloj y los accesorios equipados de cada Arvis. **Nunca** el ánimo de Arvis, la energía, el check-in ni las notas.
 - Para probarlo: con las dos cuentas del paso 5, crea una sala desde una e invita a la otra; en la otra aparece la invitación (puede tardar hasta 30 s) y al tocar **Unirme** ambos ven el mismo reloj.
 
+## 7. Chat de Arvis con IA real (modo Personal, ≈ 15 min)
+
+En modo Personal, el chat de Arvis responde con **Gemini**, la IA de Google. La clave de Gemini **nunca** va en `js/config.js` ni en ningún archivo de la app (GitHub Pages es público): vive como secreto en Supabase y solo la usa la Edge Function `arvis-chat`.
+
+1. **Clave de Gemini:** entra a [Google AI Studio](https://aistudio.google.com) → *Get API key* → crea una clave y cópiala.
+2. **Secreto en Supabase:** *Edge Functions → Secrets* → agrega `GEMINI_API_KEY` con la clave.
+   Opcionales: `GEMINI_MODEL` (por defecto `gemini-flash-latest`) y `ARVIS_LIMITE_DIARIO` (por defecto `30` mensajes por persona al día).
+3. **Tabla de cupos:** en *SQL Editor* ejecuta el bloque "Chat de Arvis con IA real" del final de `supabase/schema.sql` (o el archivo completo; se puede repetir sin errores).
+4. **Desplegar la función:** *Edge Functions → Deploy a new function → Via editor*, nombre `arvis-chat`, pega el contenido de `supabase/functions/arvis-chat/index.ts` y presiona *Deploy*. Deja activada la verificación de JWT.
+   Con la CLI: `supabase functions deploy arvis-chat`.
+5. **Probar:** en la app (modo Personal), inicia sesión en *Social → Amigos*, abre "Pregúntale a Arvis", acepta el permiso y pregunta "¿qué tengo esta semana?".
+
+Cómo funciona y qué se envía:
+- Solo usuarios con sesión pueden usar el chat; cada cuenta tiene un cupo diario (`public.ai_usage`, que solo guarda cuántos mensajes se usaron, nunca su contenido).
+- La app envía únicamente: ramos y notas, fechas de los próximos 21 días, tareas de hoy y mañana y la capacidad del día. **Nunca** el check-in, energía, ánimo, sueño, diario, nombre, correo ni carrera.
+- Antes del primer uso se pide permiso explícito (se puede retirar en *Ajustes → Tema*). En el nivel gratuito, Google puede usar lo enviado para mejorar sus productos; el aviso lo explica.
+- Arvis no cambia nada por su cuenta: propone agregar, mover o eliminar fechas o marcar tareas, y el estudiante confirma.
+- Si la función no está desplegada o falla, el chat muestra "No pude conectarme ahora" y el resto de la app sigue funcionando.
+- El modo Institucional sigue con la IA simulada (no llama a esta función).
+
 ## Cosas a tener en cuenta
 
 - **Proyecto pausado:** en el plan gratuito, Supabase pausa los proyectos tras una semana sin actividad. Si la app dice que no puede conectarse, entra al panel y toca **Restore project**. Antes de una presentación, abre la app el día anterior.
@@ -84,7 +104,7 @@ Ambas funciones son opcionales y están **apagadas por defecto** en **Ajustes �
 
 Si usas Amigos, se envían a Supabase: tu correo y tu contraseña (Supabase la guarda protegida, nunca en texto plano), nombre visible, código de amigo, relaciones de amistad, fechas de los ramos que marques como compartidos y sesiones de estudio. Si activas estadísticas o envías un comentario, se añaden solo los campos enumerados arriba.
 
-**Nunca** se envían check-ins, energía, ánimo, sueño, diario, notas personales ni calificaciones: no hay tablas para esos datos en el esquema y el cliente no los incluye en ningún cuerpo de petición. La universidad y la carrera son opcionales; «Prefiero no decir» no se envía.
+**Nunca** se envían check-ins, energía, ánimo, sueño, diario ni notas personales: no hay tablas para esos datos en el esquema y el cliente no los incluye en ningún cuerpo de petición. Las calificaciones tampoco se guardan en el servidor; solo si el estudiante acepta el chat de Arvis con IA, cada mensaje las envía (junto con ramos, fechas y tareas) a la función `arvis-chat`, que las pasa a Gemini para responder y no las guarda (ver sección 7). La universidad y la carrera son opcionales; «Prefiero no decir» no se envía.
 
 Para borrar todo lo que sí está en el servidor, usa **Amigos → Eliminar mi cuenta y mis datos del servidor**. Eso llama al RPC `delete_my_account()` y borra perfil, amistades, fechas, sesiones e invitaciones por cascada. No afecta tus datos locales ni tu respaldo JSON, ni borra los eventos anónimos: para dejar de compartirlos, desactiva el interruptor en **Ajustes → Privacidad**.
 

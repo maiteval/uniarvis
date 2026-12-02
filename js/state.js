@@ -177,7 +177,7 @@ function cleanTopics(list){
     unit:t.unit??null,week:t.week??null,mastery:t.mastery,lastStudied:t.lastStudied??null,
     history:(t.history||[]).map(h=>({date:h.date,feeling:h.feeling,...(h.taskId?{taskId:h.taskId}:{})})),source:t.source==='manual'?'manual':'syllabus'}));
 }
-const fresh=()=>({courses:[],classes:[],personal:[],events:[],tasks:[],sessions:[],settings:{min:60,sessionMin:60,maxSessions:2,paceFactor:1,theme:'cian',themeTouched:false,mode:'light',style:'calma',arvis:cleanArvisConfig(null),chronotype:'no_se'},lastPlan:null,
+const fresh=()=>({courses:[],classes:[],personal:[],events:[],tasks:[],sessions:[],settings:{min:60,sessionMin:60,maxSessions:2,paceFactor:1,theme:'cian',themeTouched:false,mode:'light',style:'calma',arvis:cleanArvisConfig(null),chronotype:'no_se',iaConsent:null},lastPlan:null,
   wellbeing:{diary:[]},createdAt:today(),lastBackup:null,backupSnooze:null,consent:null,soft:null,adapt:null,moved:null,dismissed:{},weeklySummary:{dismissedWeek:null},topics:[],skipDay:null,support:{name:'',contact:''},profile:{name:'',career:'',university:'',nickname:''},certamen:{plans:[],topicsByCourse:{}},tools:freshTools(),
   account:typeof accountBlank==='function'?accountBlank():{type:null,institutionId:'',email:'',linkedAt:null,auth:null,studentId:''},institutionConsentAt:null});
 function migrate(s){
@@ -210,6 +210,7 @@ function migrate(s){
   if(!styleOk(s.settings.style))s.settings.style='hud';
   s.settings.arvis=cleanArvisConfig(s.settings.arvis,!!(s.profile&&s.profile.name));
   if(!chronotypeOk(s.settings.chronotype))s.settings.chronotype='no_se';
+  if(typeof s.settings.iaConsent!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s.settings.iaConsent))s.settings.iaConsent=null; // permiso del chat con IA real
   if([45,60,90].indexOf(s.settings.sessionMin)<0)s.settings.sessionMin=60;
   if(!Number.isInteger(s.settings.maxSessions)||s.settings.maxSessions<1||s.settings.maxSessions>4)s.settings.maxSessions=2;
   if(!Number.isFinite(s.settings.paceFactor)||s.settings.paceFactor<0.7||s.settings.paceFactor>1.4)s.settings.paceFactor=1;
