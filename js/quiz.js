@@ -323,11 +323,11 @@ async function delQuiz(id){
 /* ---------- Juego (estilo trivia con ruleta) ---------- */
 const QZ_CATS={
   // Colores lisos de la familia de Arvis (azul de su cuerpo + tonos de apoyo).
-  definicion:{label:'Definición',color:'#3b6df0',dark:'#2a55c9',icon:'📘'},
-  concepto:{label:'Concepto',color:'#7255e6',dark:'#5a3fc7',icon:'💡'},
-  completar:{label:'Completar',color:'#13956a',dark:'#0e7553',icon:'✏️'},
-  vf:{label:'Verdadero o falso',color:'#e0456b',dark:'#b83455',icon:'⚖️'},
-  tema:{label:'Tema',color:'#c46f1e',dark:'#9e5814',icon:'🧭'}
+  definicion:{label:'Definición',color:'#d6e4ff',dark:'#9fbcf2',icon:'📘'},
+  concepto:{label:'Concepto',color:'#e6ddff',dark:'#bba9f0',icon:'💡'},
+  completar:{label:'Completar',color:'#d2f2e3',dark:'#8fd6b5',icon:'✏️'},
+  vf:{label:'Verdadero o falso',color:'#ffdbe4',dark:'#f2a7b9',icon:'⚖️'},
+  tema:{label:'Tema',color:'#ffe6cc',dark:'#f0bf8a',icon:'🧭'}
 };
 const QZ_ORDER=['definicion','concepto','completar','vf','tema'];
 const QZ_SAY={
