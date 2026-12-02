@@ -54,6 +54,16 @@ La clave publicable **es pública por diseño**: cualquiera que abra la app pued
 
 En **Authentication → Users** verás las cuentas creadas y en **Table Editor** las filas de cada tabla.
 
+## 6. Estudiar juntos (pomodoro compartido)
+
+**Social → Estudiar juntos** crea una sala de pomodoro en tiempo real con tus amigos: todos ven el mismo reloj y el Arvis de cada persona aparece estudiando junto a los demás.
+
+- Usa las tablas `pomodoro_rooms` y `pomodoro_room_members` y los RPCs `create_pomodoro_room`, `join_room`, `leave_room`, `room_sync`, `room_control`, `room_advance`, `my_rooms` y `close_room`, que están en `schema.sql`.
+- **Si ya habías ejecutado `schema.sql` antes de esta función, vuelve a ejecutarlo completo** (SQL Editor → pegar → Run). No borra tus cuentas ni tus datos. Si no lo haces, la app muestra «Falta actualizar la base de datos de Supabase».
+- No usa websockets: cada participante consulta la sala cada 3 s y el servidor guarda la hora exacta de término, así que todos ven el mismo reloj. Iniciar, pausar o saltar se refleja en los demás en 3 s o menos.
+- Al servidor van el título y ramo de la sala, quién participa, el estado del reloj y los accesorios equipados de cada Arvis. **Nunca** el ánimo de Arvis, la energía, el check-in ni las notas.
+- Para probarlo: con las dos cuentas del paso 5, crea una sala desde una e invita a la otra; en la otra aparece la invitación (puede tardar hasta 30 s) y al tocar **Unirme** ambos ven el mismo reloj.
+
 ## Cosas a tener en cuenta
 
 - **Proyecto pausado:** en el plan gratuito, Supabase pausa los proyectos tras una semana sin actividad. Si la app dice que no puede conectarse, entra al panel y toca **Restore project**. Antes de una presentación, abre la app el día anterior.

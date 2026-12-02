@@ -285,7 +285,7 @@ const fs=require('fs');
   for(const [k,sec,sub] of screens){
     await open(sec,sub);
     const txt=await p.textContent('#app'),len=txt.length;
-    ok('sección '+(sub||sec)+' renderiza',k==='amigos'?(len>40&&txt.includes('Probar con datos de ejemplo')):len>180,len+' caracteres');
+    ok('sección '+(sub||sec)+' renderiza',k==='amigos'?(len>40&&(txt.includes('Probar con datos de ejemplo')||txt.includes('Crear cuenta'))):len>180,len+' caracteres');
     await p.screenshot({path:shots+'/tab-'+k+'.png',fullPage:true});
   }
   await open('Planificación','Semana');

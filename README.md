@@ -114,7 +114,7 @@ Al crear el perfil por primera vez se muestra directamente **Inicio**: no hay in
 Los datos de ánimo, sueño y energía son **datos sensibles**, y se tratan así:
 
 - Por defecto todo se guarda **solo en tu navegador** (almacenamiento local). La app no hace peticiones externas: el lector de PDF viene incluido y los .ics de horario se parsean en el navegador, sin subir el archivo.
-- **Amigos es opcional** y usa tu propio proyecto de Supabase. Si creas una cuenta (correo y contraseña), al servidor van **solo**: tu correo, tu nombre visible, tu código de amigo, tus relaciones de amistad, las fechas de los ramos que marques explícitamente como compartidos y tus sesiones de estudio.
+- **Amigos es opcional** y usa tu propio proyecto de Supabase. Si creas una cuenta (correo y contraseña), al servidor van **solo**: tu correo, tu nombre visible, tu código de amigo, tus relaciones de amistad, las fechas de los ramos que marques explícitamente como compartidos y tus sesiones de estudio. Con **Estudiar juntos** (pomodoro compartido en tiempo real, donde el Arvis de cada persona estudia junto a los demás) también se guardan la sala, quién participa, el estado del reloj y los accesorios de cada Arvis, nunca su ánimo.
 - Sin Supabase configurado puedes probar **Amigos → Probar con datos de ejemplo**: todo vive en memoria, no se hace ninguna petición de red y nada de ese ejemplo entra en tu respaldo o en el cifrado. Solo una fecha importada desde un amigo se agrega a tus fechas reales.
 - El check-in, la energía, el ánimo, el sueño, el diario, las notas personales, las calificaciones, los mazos de flashcards, la configuración del Pomodoro y lo que lee Arvis **nunca se envían al servidor**, incluso si usas Amigos, las estadísticas o los comentarios. No existe tabla para ellos allí.
 - **Estadísticas de uso anónimas: desactivadas por defecto.** En **Ajustes → Privacidad** puedes activar «Compartir estadísticas de uso anónimas para mejorar Uarvis». Se crea un ID aleatorio sin relación con tu cuenta de Amigos ni con tu correo. Como máximo una vez al día se envía un lote a `usage_events` con el nombre del evento (solo los diez permitidos), la sección cuando aplica, el día sin hora, tu universidad y carrera solo si las completaste, y la versión de la app. Al desactivarlas se borran el ID y la cola. Sin Supabase o sin red no se envía nada y no aparece ningún error.
@@ -167,6 +167,7 @@ js/app.js             navegación por hash, render y arranque
 js/config.js          URL y clave publicable de Supabase (vacías por defecto)
 js/social-mock.js     backend en memoria para el modo demo de Amigos
 js/social.js          Amigos: REST directo o capa demo, correo y contraseña, amistades, sesiones y fechas (opcional)
+js/juntos.js          Estudiar juntos: sala de pomodoro compartida con amigos y sus Arvis (opcional)
 js/metrics.js         estadísticas de uso anónimas y comentarios (opcionales, apagados por defecto)
 supabase/schema.sql   tablas, RLS, helpers, RPCs y vista semanal (lo ejecutas tú en el SQL Editor)
 sw.js, manifest.webmanifest, icons/, icons/arvis/   app instalable y sin conexión

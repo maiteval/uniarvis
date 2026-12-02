@@ -423,6 +423,387 @@ grant execute on function public.delete_my_account() to authenticated;
 -- touch_updated_at es una función de trigger: no debe poder llamarse como RPC.
 revoke all on function public.touch_updated_at() from public, anon, authenticated;
 
+-- ===================== Estudiar juntos: salas de pomodoro compartidas =====================
+-- El servidor guarda el estado del reloj (fase, ciclo, si corre y la hora exacta de término) y cada
+-- participante lo consulta cada pocos segundos con room_sync. Todo cambio pasa por RPC: no hay
+-- INSERT/UPDATE/DELETE directos. De Arvis solo se guardan los accesorios equipados, nunca su ánimo.
+create table if not exists public.pomodoro_rooms (
+  id uuid primary key default gen_random_uuid(),
+  host uuid not null references public.profiles (id) on delete cascade,
+  title text not null default '' check (char_length(title) <= 80),
+  course_name text not null default '' check (char_length(course_name) <= 120),
+  focus_min int not null default 25 check (focus_min between 1 and 180),
+  short_min int not null default 5 check (short_min between 1 and 180),
+  long_min int not null default 15 check (long_min between 1 and 180),
+  long_every int not null default 4 check (long_every between 2 and 12),
+  phase text not null default 'focus' check (phase in ('focus', 'short', 'long')),
+  cycle int not null default 0 check (cycle >= 0),
+  running boolean not null default false,
+  ends_at timestamptz,
+  left_ms int not null default 1500000 check (left_ms >= 0),
+  last_action text not null default 'created'
+    check (last_action in ('created', 'start', 'pause', 'resume', 'skip', 'reset', 'advance', 'auto_pause')),
+  last_actor uuid references public.profiles (id) on delete set null,
+  status text not null default 'open' check (status in ('open', 'closed')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+comment on table public.pomodoro_rooms is 'Salas de "Estudiar juntos": estado compartido del pomodoro.';
+
+create table if not exists public.pomodoro_room_members (
+  room_id uuid not null references public.pomodoro_rooms (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  status text not null default 'invited' check (status in ('invited', 'joined', 'left')),
+  last_seen timestamptz,
+  arvis jsonb not null default '{}'::jsonb
+    check (jsonb_typeof(arvis) = 'object' and octet_length(arvis::text) <= 300),
+  invited_at timestamptz not null default now(),
+  joined_at timestamptz,
+  primary key (room_id, user_id)
+);
+comment on column public.pomodoro_room_members.arvis is 'Solo ids de accesorios por espacio (cabeza, cara, espalda, mano).';
+
+create index if not exists pomodoro_rooms_host_idx on public.pomodoro_rooms (host);
+create index if not exists pomodoro_rooms_last_actor_idx on public.pomodoro_rooms (last_actor);
+create index if not exists pomodoro_room_members_user_idx on public.pomodoro_room_members (user_id);
+
+alter table public.pomodoro_rooms enable row level security;
+alter table public.pomodoro_room_members enable row level security;
+revoke all on table public.pomodoro_rooms from public, anon, authenticated;
+revoke all on table public.pomodoro_room_members from public, anon, authenticated;
+grant select on public.pomodoro_rooms to authenticated;
+grant select on public.pomodoro_room_members to authenticated;
+
+-- ¿El usuario actual es (o fue invitado como) participante de esta sala?
+create or replace function private.is_room_member(rid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select auth.uid() is not null and exists (
+    select 1 from public.pomodoro_room_members m
+    where m.room_id = rid and m.user_id = auth.uid() and m.status in ('invited', 'joined')
+  );
+$$;
+revoke all on function private.is_room_member(uuid) from public, anon;
+grant execute on function private.is_room_member(uuid) to authenticated;
+
+drop policy if exists pomodoro_rooms_select on public.pomodoro_rooms;
+create policy pomodoro_rooms_select on public.pomodoro_rooms for select to authenticated
+  using (private.is_room_member(id));
+drop policy if exists pomodoro_room_members_select on public.pomodoro_room_members;
+create policy pomodoro_room_members_select on public.pomodoro_room_members for select to authenticated
+  using (private.is_room_member(room_id));
+
+-- Duración de una fase en milisegundos.
+create or replace function private.room_phase_ms(r public.pomodoro_rooms, ph text)
+returns int language sql immutable set search_path = public as $$
+  select (case ph when 'focus' then r.focus_min when 'short' then r.short_min else r.long_min end) * 60000;
+$$;
+
+-- Deja solo accesorios válidos: espacios conocidos y ids cortos en minúsculas.
+create or replace function private.room_clean_arvis(a jsonb)
+returns jsonb language sql immutable set search_path = public as $$
+  select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb)
+  from jsonb_each(case when jsonb_typeof(a) = 'object' then a else '{}'::jsonb end) e
+  where e.key in ('cabeza', 'cara', 'espalda', 'mano')
+    and jsonb_typeof(e.value) = 'string'
+    and (e.value #>> '{}') ~ '^[a-z0-9-]{0,40}$';
+$$;
+
+-- Una sala sin nadie conectado en las últimas 2 horas se considera terminada.
+create or replace function private.room_is_stale(rid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select not exists (
+    select 1 from public.pomodoro_room_members m
+    where m.room_id = rid and m.status = 'joined' and m.last_seen > now() - interval '2 hours'
+  );
+$$;
+
+create or replace function private.room_close_if_empty(rid uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.pomodoro_room_members m where m.room_id = rid and m.status = 'joined') then
+    update public.pomodoro_rooms r set status = 'closed', running = false, ends_at = null, updated_at = now()
+     where r.id = rid and r.status = 'open';
+  end if;
+end $$;
+
+-- Se puede estar en una sola sala a la vez: al entrar a una, se sale de las demás.
+create or replace function private.room_leave_others(me uuid, keep uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  rid uuid;
+begin
+  for rid in
+    select m.room_id from public.pomodoro_room_members m
+    where m.user_id = me and m.status = 'joined' and m.room_id <> keep
+  loop
+    update public.pomodoro_room_members m set status = 'left' where m.room_id = rid and m.user_id = me;
+    perform private.room_close_if_empty(rid);
+  end loop;
+end $$;
+
+-- Estado completo que ve cada participante: sala, participantes (sin los que salieron) y hora del servidor.
+create or replace function private.room_state(rid uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'room', jsonb_build_object(
+      'id', r.id, 'host', r.host, 'title', r.title, 'course_name', r.course_name,
+      'focus_min', r.focus_min, 'short_min', r.short_min, 'long_min', r.long_min, 'long_every', r.long_every,
+      'phase', r.phase, 'cycle', r.cycle, 'running', r.running,
+      'ends_at_ms', case when r.ends_at is null then null else (extract(epoch from r.ends_at) * 1000)::bigint end,
+      'left_ms', r.left_ms, 'last_action', r.last_action, 'last_actor', r.last_actor,
+      'status', r.status, 'updated_at', r.updated_at),
+    'members', coalesce((
+      select jsonb_agg(jsonb_build_object(
+          'user_id', m.user_id, 'display_name', p.display_name, 'status', m.status,
+          'online', m.status = 'joined' and m.last_seen > now() - interval '20 seconds',
+          'arvis', m.arvis)
+        order by m.joined_at nulls last, p.display_name)
+      from public.pomodoro_room_members m
+      join public.profiles p on p.id = m.user_id
+      where m.room_id = r.id and m.status <> 'left'), '[]'::jsonb),
+    'server_now', (extract(epoch from now()) * 1000)::bigint)
+  from public.pomodoro_rooms r where r.id = rid;
+$$;
+
+revoke all on function private.room_phase_ms(public.pomodoro_rooms, text) from public, anon, authenticated;
+revoke all on function private.room_clean_arvis(jsonb) from public, anon, authenticated;
+revoke all on function private.room_is_stale(uuid) from public, anon, authenticated;
+revoke all on function private.room_close_if_empty(uuid) from public, anon, authenticated;
+revoke all on function private.room_leave_others(uuid, uuid) from public, anon, authenticated;
+revoke all on function private.room_state(uuid) from public, anon, authenticated;
+
+-- Crear una sala con mi configuración de pomodoro e invitar amigos (máximo 8 personas en total).
+create or replace function public.create_pomodoro_room(
+  title text, course_name text, focus_min int, short_min int, long_min int, long_every int, invitees uuid[])
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := auth.uid();
+  guests uuid[];
+  g uuid;
+  rid uuid;
+begin
+  if me is null then raise exception 'Inicia sesión para estudiar con amigos.' using errcode = '28000'; end if;
+  select coalesce(array_agg(distinct x), '{}') into guests
+    from unnest(coalesce(invitees, '{}'::uuid[])) as x where x is not null and x <> me;
+  if cardinality(guests) > 7 then
+    raise exception 'Una sala puede tener hasta 8 personas.' using errcode = '22023';
+  end if;
+  foreach g in array guests loop
+    if not private.are_friends(me, g) then
+      raise exception 'Solo puedes invitar a tus amigos.' using errcode = '22023';
+    end if;
+  end loop;
+
+  insert into public.pomodoro_rooms (host, title, course_name, focus_min, short_min, long_min, long_every, left_ms, last_actor)
+  values (me, left(btrim(coalesce(title, '')), 80), left(btrim(coalesce(course_name, '')), 120),
+          coalesce(focus_min, 25), coalesce(short_min, 5), coalesce(long_min, 15), coalesce(long_every, 4),
+          coalesce(focus_min, 25) * 60000, me)
+  returning id into rid;
+
+  insert into public.pomodoro_room_members (room_id, user_id, status, last_seen, joined_at)
+  values (rid, me, 'joined', now(), now());
+  insert into public.pomodoro_room_members (room_id, user_id, status)
+  select rid, x, 'invited' from unnest(guests) as x;
+
+  perform private.room_leave_others(me, rid);
+  return private.room_state(rid);
+end $$;
+
+-- Aceptar una invitación (o volver a una sala de la que salí).
+create or replace function public.join_room(room_id uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := auth.uid();
+  r public.pomodoro_rooms%rowtype;
+begin
+  if me is null then raise exception 'Inicia sesión para estudiar con amigos.' using errcode = '28000'; end if;
+  select * into r from public.pomodoro_rooms x where x.id = join_room.room_id for update;
+  if not found or not exists (select 1 from public.pomodoro_room_members m where m.room_id = r.id and m.user_id = me) then
+    raise exception 'No tienes invitación a esa sala.' using errcode = '22023';
+  end if;
+  if r.status <> 'open' or (r.created_at < now() - interval '2 hours' and private.room_is_stale(r.id)) then
+    raise exception 'Esa sala ya terminó.' using errcode = '22023';
+  end if;
+  if (select count(*) from public.pomodoro_room_members m where m.room_id = r.id and m.status = 'joined' and m.user_id <> me) >= 8 then
+    raise exception 'La sala ya está llena.' using errcode = '22023';
+  end if;
+  update public.pomodoro_room_members m
+     set status = 'joined', last_seen = now(), joined_at = coalesce(m.joined_at, now())
+   where m.room_id = r.id and m.user_id = me;
+  perform private.room_leave_others(me, r.id);
+  return private.room_state(r.id);
+end $$;
+
+-- Salir de la sala (o rechazar la invitación). Si no queda nadie, la sala se cierra.
+create or replace function public.leave_room(room_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Inicia sesión.' using errcode = '28000'; end if;
+  update public.pomodoro_room_members m set status = 'left'
+   where m.room_id = leave_room.room_id and m.user_id = auth.uid();
+  perform private.room_close_if_empty(leave_room.room_id);
+end $$;
+
+-- Latido cada ~3 s: marca que sigo conectada, guarda los accesorios de mi Arvis y devuelve el estado.
+create or replace function public.room_sync(room_id uuid, arvis jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := auth.uid();
+  st text;
+begin
+  if me is null then raise exception 'Inicia sesión.' using errcode = '28000'; end if;
+  select m.status into st from public.pomodoro_room_members m
+   where m.room_id = room_sync.room_id and m.user_id = me;
+  if st is distinct from 'joined' then
+    raise exception 'Ya no estás en esta sala.' using errcode = '22023';
+  end if;
+  update public.pomodoro_room_members m
+     set last_seen = now(), arvis = private.room_clean_arvis(room_sync.arvis)
+   where m.room_id = room_sync.room_id and m.user_id = me;
+  return private.room_state(room_sync.room_id);
+end $$;
+
+-- Iniciar, pausar, reanudar, saltar fase o reiniciar. Cualquier participante conectado puede hacerlo.
+-- La hora de término la calcula el servidor con now(): no depende del reloj de cada celular.
+create or replace function public.room_control(room_id uuid, action text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := auth.uid();
+  r public.pomodoro_rooms%rowtype;
+  nxt text;
+begin
+  if me is null then raise exception 'Inicia sesión.' using errcode = '28000'; end if;
+  if action is null or action not in ('start', 'pause', 'resume', 'skip', 'reset') then
+    raise exception 'Acción no válida.' using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.pomodoro_room_members m
+                  where m.room_id = room_control.room_id and m.user_id = me and m.status = 'joined') then
+    raise exception 'Ya no estás en esta sala.' using errcode = '22023';
+  end if;
+  select * into r from public.pomodoro_rooms x where x.id = room_control.room_id for update;
+  if r.status <> 'open' then raise exception 'Esa sala ya terminó.' using errcode = '22023'; end if;
+
+  if action in ('start', 'resume') then
+    if not r.running then
+      r.ends_at := now() + make_interval(secs => greatest(r.left_ms, 1000) / 1000.0);
+      r.running := true;
+    end if;
+  elsif action = 'pause' then
+    if r.running then
+      r.left_ms := greatest(0, (extract(epoch from (r.ends_at - now())) * 1000)::int);
+      r.ends_at := null;
+      r.running := false;
+    end if;
+  elsif action = 'skip' then
+    nxt := case when r.phase = 'focus' then 'short' else 'focus' end;
+    r.phase := nxt;
+    r.left_ms := private.room_phase_ms(r, nxt);
+    r.ends_at := case when r.running then now() + make_interval(secs => r.left_ms / 1000.0) else null end;
+  else -- reset
+    r.left_ms := private.room_phase_ms(r, r.phase);
+    r.ends_at := null;
+    r.running := false;
+  end if;
+
+  update public.pomodoro_rooms x
+     set phase = r.phase, running = r.running, ends_at = r.ends_at, left_ms = r.left_ms,
+         last_action = room_control.action, last_actor = me, updated_at = now()
+   where x.id = r.id;
+  update public.pomodoro_room_members m set last_seen = now()
+   where m.room_id = r.id and m.user_id = me;
+  return private.room_state(r.id);
+end $$;
+
+-- Pasar a la siguiente fase cuando el reloj llega a 0. Es idempotente: si varias personas lo llaman
+-- a la vez, solo avanza la primera (las demás ya no coinciden en fase/ciclo). La siguiente fase
+-- parte sola, igual que el pomodoro individual. Si nadie avanzó por más de 2 minutos (todos se
+-- fueron), la sala queda en pausa al comienzo de la siguiente fase en vez de seguir corriendo.
+create or replace function public.room_advance(room_id uuid, expected_phase text, expected_cycle int)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := auth.uid();
+  r public.pomodoro_rooms%rowtype;
+  late boolean;
+begin
+  if me is null then raise exception 'Inicia sesión.' using errcode = '28000'; end if;
+  if not exists (select 1 from public.pomodoro_room_members m
+                  where m.room_id = room_advance.room_id and m.user_id = me and m.status = 'joined') then
+    raise exception 'Ya no estás en esta sala.' using errcode = '22023';
+  end if;
+  select * into r from public.pomodoro_rooms x where x.id = room_advance.room_id for update;
+  if r.status = 'open' and r.running and r.ends_at is not null and r.ends_at <= now()
+     and r.phase = expected_phase and r.cycle = expected_cycle then
+    late := now() - r.ends_at > interval '2 minutes';
+    if r.phase = 'focus' then
+      r.cycle := r.cycle + 1;
+      r.phase := case when r.cycle % r.long_every = 0 then 'long' else 'short' end;
+    else
+      r.phase := 'focus';
+    end if;
+    r.left_ms := private.room_phase_ms(r, r.phase);
+    update public.pomodoro_rooms x
+       set phase = r.phase, cycle = r.cycle, left_ms = r.left_ms,
+           running = not late,
+           ends_at = case when late then null else now() + make_interval(secs => r.left_ms / 1000.0) end,
+           last_action = case when late then 'auto_pause' else 'advance' end,
+           last_actor = null, updated_at = now()
+     where x.id = r.id;
+  end if;
+  return private.room_state(r.id);
+end $$;
+
+-- Mis salas: invitaciones pendientes (con el nombre de quien invita) y la sala en la que estoy.
+create or replace function public.my_rooms()
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := auth.uid();
+begin
+  if me is null then raise exception 'Inicia sesión.' using errcode = '28000'; end if;
+  return jsonb_build_object(
+    'invites', coalesce((
+      select jsonb_agg(jsonb_build_object(
+          'room_id', r.id, 'host', r.host, 'host_name', p.display_name, 'title', r.title,
+          'course_name', r.course_name, 'invited_at', m.invited_at)
+        order by m.invited_at desc)
+      from public.pomodoro_room_members m
+      join public.pomodoro_rooms r on r.id = m.room_id
+      join public.profiles p on p.id = r.host
+      where m.user_id = me and m.status = 'invited' and r.status = 'open'
+        and not private.room_is_stale(r.id)), '[]'::jsonb),
+    'current', (
+      select r.id from public.pomodoro_room_members m
+      join public.pomodoro_rooms r on r.id = m.room_id
+      where m.user_id = me and m.status = 'joined' and r.status = 'open'
+      order by m.last_seen desc nulls last limit 1));
+end $$;
+
+-- Terminar la sala para todos (solo quien la creó).
+create or replace function public.close_room(room_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Inicia sesión.' using errcode = '28000'; end if;
+  update public.pomodoro_rooms r set status = 'closed', running = false, ends_at = null, updated_at = now()
+   where r.id = close_room.room_id and r.host = auth.uid();
+  if not found then raise exception 'Solo quien creó la sala puede terminarla.' using errcode = '22023'; end if;
+end $$;
+
+revoke all on function public.create_pomodoro_room(text, text, int, int, int, int, uuid[]) from public, anon;
+revoke all on function public.join_room(uuid) from public, anon;
+revoke all on function public.leave_room(uuid) from public, anon;
+revoke all on function public.room_sync(uuid, jsonb) from public, anon;
+revoke all on function public.room_control(uuid, text) from public, anon;
+revoke all on function public.room_advance(uuid, text, int) from public, anon;
+revoke all on function public.my_rooms() from public, anon;
+revoke all on function public.close_room(uuid) from public, anon;
+grant execute on function public.create_pomodoro_room(text, text, int, int, int, int, uuid[]) to authenticated;
+grant execute on function public.join_room(uuid) to authenticated;
+grant execute on function public.leave_room(uuid) to authenticated;
+grant execute on function public.room_sync(uuid, jsonb) to authenticated;
+grant execute on function public.room_control(uuid, text) to authenticated;
+grant execute on function public.room_advance(uuid, text, int) to authenticated;
+grant execute on function public.my_rooms() to authenticated;
+grant execute on function public.close_room(uuid) to authenticated;
+
 -- ===================== Métricas de uso anónimas y comentarios =====================
 -- Ambas cosas son opcionales y están apagadas por defecto en la app. El anon_id es
 -- aleatorio y no existe ninguna columna que lo relacione con auth.users ni con perfiles.

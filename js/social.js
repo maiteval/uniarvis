@@ -52,6 +52,7 @@ function socialErrMsg(status,detail,code){
   if(c==='email_address_invalid'||/email address .* is invalid|invalid email/i.test(d))return 'Ese correo no es válido.';
   if(c==='signup_disabled'||/signups not allowed/i.test(d))return 'El registro de cuentas nuevas está desactivado en este momento.';
   if(c==='over_request_rate_limit'||c==='over_email_send_rate_limit')return 'Demasiados intentos seguidos. Espera un momento y vuelve a probar.';
+  if(c==='PGRST202'||/could not find the function/i.test(d))return 'Falta actualizar la base de datos de Supabase: vuelve a ejecutar supabase/schema.sql en el SQL Editor.';
   if(status===401)return 'Tu sesión venció. Inicia sesión de nuevo para usar Amigos.';
   if(status===403)return 'No tienes permiso para hacer eso.';
   if(status===404)return 'No encontramos lo que buscabas.';
@@ -290,7 +291,7 @@ function socialStartDemo(){
   SocialMock.start();
   SOC=socialBlank();SOC.demo=true;SOC.demoAuth=null;
   SOC.msg='Modo demo: los amigos y sus datos son de ejemplo. Nada se envía a ningún lado.';
-  toast('Modo demo activado. Usa cualquier correo y cualquier código de 6 dígitos.');
+  toast('Modo demo activado. Usa cualquier correo y cualquier contraseña.');
   render();
 }
 async function socialStopDemo(){

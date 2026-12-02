@@ -20,6 +20,7 @@ function go(t,fromRoute){
     if(t==='notas')metricsTrack('notas_calculadas');
   }
   if(tab==='amigos'&&typeof socialOpenTab==='function')socialOpenTab();
+  if(tab==='juntos'&&typeof juntosOpenTab==='function')juntosOpenTab();
 }
 let taskFeedbackId=null;
 function toggleTask(id){

@@ -50,6 +50,7 @@ server.listen(0, '127.0.0.1', async () => {
     await run('social.test.js', [base, path.join(out, 'social')]),                    // Amigos con backend simulado
     await run('metrics.test.js', [base, path.join(out, 'metrics')]),                  // Métricas anónimas y comentarios
     await run('demo.test.js', [base, path.join(out, 'demo')]),                       // modo demo sin red
+    await run('estudiar-juntos.test.js', [base, path.join(out, 'juntos')]),          // pomodoro compartido entre dos personas
     await run('institucional.test.js', [base, path.join(out, 'institucional')]),     // modo institucional (prototipo)
     await run('inst-auth.test.js', [base, path.join(out, 'inst-auth')]),             // verificación y contraseña institucional
     await run('entrada.test.js', [base, path.join(out, 'entrada')]),                 // elección de modo y migración de entrada

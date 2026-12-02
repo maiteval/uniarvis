@@ -119,6 +119,8 @@ const fs=require('fs');
         DB.shared=DB.shared.filter(e=>!(owned.includes(e.owner)&&locals.includes(e.local_id)));
         return empty(r);
       }
+      // Estudiar juntos revisa invitaciones en segundo plano (se prueba en estudiar-juntos.test.js).
+      if(p==='/rest/v1/rpc/my_rooms'&&method==='POST')return json(r,200,{invites:[],current:null});
       if(p==='/rest/v1/rpc/delete_my_account'&&method==='POST'){
         DB.friendships=[];DB.sessions=[];DB.invites=[];DB.shared=[];return json(r,200,null);
       }
@@ -140,6 +142,8 @@ const fs=require('fs');
 
   const ctx0=await b.newContext({serviceWorkers:'block'});
   await ctx0.addInitScript(()=>{try{localStorage.setItem('entrenador-academico-tour-seen-v1','1')}catch(e){}});
+  // js/config.js del repositorio puede tener un proyecto real: aquí se fuerza "sin configurar".
+  await ctx0.route('**/js/config.js',r=>r.fulfill({contentType:'text/javascript',body:"const SUPABASE_URL='';const SUPABASE_ANON_KEY='';"}));
   const p0=await ctx0.newPage();
   p0.on('pageerror',e=>errs.push('sin config: '+e.message));
   let sinConfig=0;

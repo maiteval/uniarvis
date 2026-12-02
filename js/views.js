@@ -850,7 +850,7 @@ function viewPrivacidad(){
   return `${screenHelp('privacidad')}<div class="card"><h2>Privacidad y mis datos</h2>
     <ul style="margin:0 0 10px 18px;padding:0">
       <li>Por defecto todo se guarda <b>solo en este navegador</b> y la app no hace peticiones externas. Puedes usarla siempre sin cuenta.</li>
-      <li>Si activas la sección <i>Amigos</i> y creas una cuenta, al servidor van <b>solo</b> tu correo y tu contraseña (guardada protegida, solo para iniciar sesión), tu nombre visible, tu código de amigo, tus relaciones de amistad, las fechas de los ramos que marques explícitamente como compartidos y tus sesiones de estudio.</li>
+      <li>Si activas la sección <i>Amigos</i> y creas una cuenta, al servidor van <b>solo</b> tu correo y tu contraseña (guardada protegida, solo para iniciar sesión), tu nombre visible, tu código de amigo, tus relaciones de amistad, las fechas de los ramos que marques explícitamente como compartidos y tus sesiones de estudio. Si usas <i>Estudiar juntos</i>, también la sala (título y ramo), quién participa, el estado del reloj y los accesorios equipados de tu Arvis (nunca su ánimo).</li>
       <li>Los datos de bienestar (check-in, energía, ánimo, sueño, diario, notas personales y calificaciones) <b>nunca salen de este dispositivo</b>: no hay ninguna tabla para ellos en el servidor.</li>
       <li>${KEYOBJ?'Tus datos locales están cifrados con tu contraseña.':'Por defecto los datos locales no están cifrados: si compartes este equipo, activa el cifrado con contraseña (más abajo) o borra tus datos de bienestar.'}</li>
       <li>El lector de PDF viene incluido: tu archivo <b>no se sube</b>, se lee dentro de tu navegador. Los horarios .ics también se leen solo en tu navegador.</li>
@@ -976,6 +976,7 @@ function viewAmigos(){
       <span style="flex:1"><b>${dshort(s.date)} · ${esc(socialHM(s.start_time))}–${esc(socialHM(s.end_time))}</b> · ${esc(s.title)}<br>
       <span class="mute">${esc(s.course_name)} · ${esc(who)}${s.place?' · '+esc(s.place):''}</span>${s.note?`<br><span class="mute">${esc(s.note)}</span>`:''}</span>
       ${state}
+      ${s.host===me||s.mine==='accepted'?`<button class="btn sec" title="Abrir una sala de pomodoro con quienes van a esta sesión" onclick="junFromSession('${esc(s.id)}')">Pomodoro juntos</button>`:''}
       ${s.host===me?`<button class="btn del" onclick="socialCancelSession('${esc(s.id)}')">Cancelar</button>`
         :(s.mine==='invited'?`<button class="btn sec" onclick="socialRespondSession('${esc(s.id)}','accepted')">Aceptar</button>
           <button class="btn del" onclick="socialRespondSession('${esc(s.id)}','declined')">Rechazar</button>`:'')}</div>`;
@@ -994,11 +995,14 @@ function viewAmigos(){
     <div class="row"><button class="btn sec" onclick="socialCopyCode()">Copiar mi código</button>
       <button class="btn sec" onclick="socialOpenTab()">Actualizar</button></div>
   </div>
-  <p class="mute">${socialDemoActive()?'Estos amigos, sesiones y fechas viven solo en memoria mientras estés en el modo demo. Al importar una fecha de un amigo, sí se agrega a tus fechas reales de este navegador.':'Al servidor solo van tu correo, tu nombre visible, tu código, tus amistades, las fechas de los ramos que marques como compartidos y tus sesiones de estudio.'} El check-in, la energía, el ánimo, el sueño, el diario, las notas y las calificaciones <b>nunca salen de este navegador</b>.</p>
+  <p class="mute">${socialDemoActive()?'Estos amigos, sesiones y fechas viven solo en memoria mientras estés en el modo demo. Al importar una fecha de un amigo, sí se agrega a tus fechas reales de este navegador.':'Al servidor solo van tu correo, tu nombre visible, tu código, tus amistades, las fechas de los ramos que marques como compartidos, tus sesiones de estudio y, si usas Estudiar juntos, la sala con los accesorios de tu Arvis.'} El check-in, la energía, el ánimo, el sueño, el diario, las notas y las calificaciones <b>nunca salen de este navegador</b>.</p>
   ${SOC.error?`<div class="banner info">No se pudo actualizar: ${esc(SOC.error)}. Estás viendo la información guardada en memoria.</div>`:''}
   <div class="row"><button class="lnk" onclick="socialLogout()">Cerrar sesión</button>
     <button class="lnk soc-danger" onclick="socialDeleteAccount()">Eliminar mi cuenta y mis datos del servidor</button></div>
   </div>
+  <div class="card jun-cta"><div class="row" style="justify-content:space-between;align-items:center">
+    <div><h3 style="margin:0">Estudiar juntos</h3><p class="mute" style="margin:4px 0 0">${typeof JUN!=='undefined'&&JUN.roomId?'Estás en una sala con amigos.':(typeof JUN!=='undefined'&&JUN.invites.length?`Tienes ${JUN.invites.length===1?'una invitación':JUN.invites.length+' invitaciones'} para estudiar.`:'Pomodoro en tiempo real con tus amigos y sus Arvis.')}</p></div>
+    <button class="btn" onclick="go('juntos')">${typeof JUN!=='undefined'&&JUN.roomId?'Volver a la sala':'Abrir'}</button></div></div>
   <div class="grid2">
     <div class="card"><h3>Agregar un amigo</h3>
       <div class="row"><input id="soc-add-code" maxlength="8" placeholder="Código de 8 letras" style="flex:1;min-width:180px;text-transform:uppercase">

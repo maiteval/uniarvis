@@ -18,7 +18,7 @@ const SocialMock=(function(){
 
   function seed(){
     const t=today();
-    DB={profiles:{},friendships:[],sessions:[],invites:[],shared:[]};
+    DB={profiles:{},friendships:[],sessions:[],invites:[],shared:[],rooms:[],roomMembers:[]};
     DB.profiles[ANA]={id:ANA,display_name:'Ana',friend_code:'ANADEMOX'};
     DB.profiles[BETO]={id:BETO,display_name:'Beto',friend_code:'BETODEMO'};
     DB.profiles[CAMI]={id:CAMI,display_name:'Camila',friend_code:'CAMIDEMO'};
@@ -44,7 +44,124 @@ const SocialMock=(function(){
       {id:'e-demo-4',owner:CAMI,local_id:'ev-demo-4',course_name:'Programación',title:'Proyecto final',date:addDays(t,17),type:'entrega',updated_at:stamp()},
       {id:'e-demo-5',owner:CAMI,local_id:'ev-demo-5',course_name:'Programación',title:'Quiz de SQL',date:addDays(t,24),type:'evaluacion',updated_at:stamp()}
     );
+    // Una invitación de ejemplo a "Estudiar juntos": Camila ya está estudiando.
+    DB.rooms.push(newRoom('r-demo-1',CAMI,'Repaso de SQL','Programación',{focusMin:25,shortMin:5,longMin:15,longEvery:4}));
+    Object.assign(DB.rooms[0],{running:true,ends_at:Date.now()+18*60000,last_action:'start',last_actor:CAMI});
+    DB.roomMembers.push({room_id:'r-demo-1',user_id:CAMI,status:'joined',last_seen:Date.now(),arvis:DEMO_ARVIS[CAMI],invited_at:stamp()},
+      {room_id:'r-demo-1',user_id:ME,status:'invited',last_seen:null,arvis:{},invited_at:stamp()});
     seq=5;
+  }
+
+  /* ---------- Estudiar juntos (misma lógica que los RPCs de schema.sql) ---------- */
+  const DEMO_ARVIS={};
+  DEMO_ARVIS[ANA]={cabeza:'birrete'};
+  DEMO_ARVIS[BETO]={cabeza:'gorro-lana',espalda:'capa'};
+  DEMO_ARVIS[CAMI]={cabeza:'corona-flores',espalda:'mochila'};
+  DEMO_ARVIS[DIEGO]={espalda:'mochila'};
+  const phaseMs=(r,ph)=>(ph==='focus'?r.focus_min:ph==='short'?r.short_min:r.long_min)*60000;
+  function newRoom(id,host,title,course,p){
+    return {id,host,title:String(title||'').slice(0,80),course_name:String(course||'').slice(0,120),
+      focus_min:p.focusMin||25,short_min:p.shortMin||5,long_min:p.longMin||15,long_every:p.longEvery||4,
+      phase:'focus',cycle:0,running:false,ends_at:null,left_ms:(p.focusMin||25)*60000,
+      last_action:'created',last_actor:host,status:'open',updated_at:stamp()};
+  }
+  const member=(rid,uid)=>DB.roomMembers.find(m=>m.room_id===rid&&m.user_id===uid);
+  function roomState(r){
+    return {room:Object.assign({},r,{ends_at_ms:r.ends_at}),
+      members:DB.roomMembers.filter(m=>m.room_id===r.id&&m.status!=='left').map(m=>({
+        user_id:m.user_id,display_name:(DB.profiles[m.user_id]&&DB.profiles[m.user_id].display_name)||'Tú',status:m.status,
+        online:m.status==='joined'&&(m.user_id!==ME||Date.now()-(m.last_seen||0)<20000),arvis:m.arvis||{}})),
+      server_now:Date.now()};
+  }
+  function leaveOthers(keep){
+    DB.roomMembers.filter(m=>m.user_id===ME&&m.status==='joined'&&m.room_id!==keep).forEach(m=>{m.status='left';closeIfEmpty(m.room_id)});
+  }
+  function closeIfEmpty(rid){
+    const r=DB.rooms.find(x=>x.id===rid);
+    if(r&&!DB.roomMembers.some(m=>m.room_id===rid&&m.status==='joined')){r.status='closed';r.running=false;r.ends_at=null}
+  }
+  function roomFor(rid,needJoined){
+    const r=DB.rooms.find(x=>x.id===rid),m=r&&member(rid,ME);
+    if(!r||!m||(needJoined&&m.status!=='joined'))return null;
+    return r;
+  }
+  function roomRpc(name,body){
+    body=body||{};
+    if(name==='create_pomodoro_room'){
+      const guests=[...new Set(body.invitees||[])].filter(x=>x&&x!==ME);
+      if(guests.length>7)return fail(400,'Una sala puede tener hasta 8 personas.');
+      if(guests.some(g=>friends().indexOf(g)<0))return fail(400,'Solo puedes invitar a tus amigos.');
+      const r=newRoom('r-demo-'+(++seq),ME,body.title,body.course_name,
+        {focusMin:body.focus_min,shortMin:body.short_min,longMin:body.long_min,longEvery:body.long_every});
+      DB.rooms.push(r);
+      DB.roomMembers.push({room_id:r.id,user_id:ME,status:'joined',last_seen:Date.now(),arvis:{},invited_at:stamp()});
+      guests.forEach(g=>DB.roomMembers.push({room_id:r.id,user_id:g,status:'invited',last_seen:null,arvis:{},invited_at:stamp()}));
+      leaveOthers(r.id);
+      // Los amigos de ejemplo aceptan solos a los pocos segundos, cada uno con sus accesorios.
+      guests.forEach((g,i)=>{const t=setTimeout(()=>{
+        const m=member(r.id,g);if(!m||r.status!=='open')return;
+        m.status='joined';m.last_seen=Date.now();m.arvis=DEMO_ARVIS[g]||{};
+      },2200+i*1500);timers.push(t)});
+      return Promise.resolve(roomState(r));
+    }
+    if(name==='join_room'){
+      const r=roomFor(body.room_id,false);
+      if(!r)return fail(400,'No tienes invitación a esa sala.');
+      if(r.status!=='open')return fail(400,'Esa sala ya terminó.');
+      const m=member(r.id,ME);m.status='joined';m.last_seen=Date.now();
+      leaveOthers(r.id);
+      return Promise.resolve(roomState(r));
+    }
+    if(name==='leave_room'){
+      const m=member(body.room_id,ME);if(m)m.status='left';
+      closeIfEmpty(body.room_id);
+      return Promise.resolve(null);
+    }
+    if(name==='room_sync'){
+      const r=roomFor(body.room_id,true);
+      if(!r)return fail(400,'Ya no estás en esta sala.');
+      const m=member(r.id,ME);m.last_seen=Date.now();m.arvis=body.arvis&&typeof body.arvis==='object'?body.arvis:{};
+      DB.roomMembers.filter(x=>x.room_id===r.id&&x.user_id!==ME&&x.status==='joined').forEach(x=>{x.last_seen=Date.now()});
+      return Promise.resolve(roomState(r));
+    }
+    if(name==='room_control'){
+      const r=roomFor(body.room_id,true);
+      if(!r)return fail(400,'Ya no estás en esta sala.');
+      if(r.status!=='open')return fail(400,'Esa sala ya terminó.');
+      const a=body.action,now=Date.now();
+      if(a==='start'||a==='resume'){if(!r.running){r.ends_at=now+Math.max(r.left_ms,1000);r.running=true}}
+      else if(a==='pause'){if(r.running){r.left_ms=Math.max(0,r.ends_at-now);r.ends_at=null;r.running=false}}
+      else if(a==='skip'){r.phase=r.phase==='focus'?'short':'focus';r.left_ms=phaseMs(r,r.phase);r.ends_at=r.running?now+r.left_ms:null}
+      else if(a==='reset'){r.left_ms=phaseMs(r,r.phase);r.ends_at=null;r.running=false}
+      else return fail(400,'Acción no válida.');
+      r.last_action=a;r.last_actor=ME;r.updated_at=stamp();
+      return Promise.resolve(roomState(r));
+    }
+    if(name==='room_advance'){
+      const r=roomFor(body.room_id,true);
+      if(!r)return fail(400,'Ya no estás en esta sala.');
+      const now=Date.now();
+      if(r.status==='open'&&r.running&&r.ends_at!=null&&r.ends_at<=now&&r.phase===body.expected_phase&&r.cycle===body.expected_cycle){
+        const late=now-r.ends_at>120000;
+        if(r.phase==='focus'){r.cycle++;r.phase=r.cycle%r.long_every===0?'long':'short'}else r.phase='focus';
+        r.left_ms=phaseMs(r,r.phase);r.running=!late;r.ends_at=late?null:now+r.left_ms;
+        r.last_action=late?'auto_pause':'advance';r.last_actor=null;r.updated_at=stamp();
+      }
+      return Promise.resolve(roomState(r));
+    }
+    if(name==='my_rooms'){
+      const invites=DB.roomMembers.filter(m=>m.user_id===ME&&m.status==='invited').map(m=>DB.rooms.find(r=>r.id===m.room_id))
+        .filter(r=>r&&r.status==='open').map(r=>({room_id:r.id,host:r.host,host_name:(DB.profiles[r.host]||{}).display_name||'',title:r.title,course_name:r.course_name}));
+      const cur=DB.roomMembers.find(m=>m.user_id===ME&&m.status==='joined'&&(DB.rooms.find(r=>r.id===m.room_id)||{}).status==='open');
+      return Promise.resolve({invites,current:cur?cur.room_id:null});
+    }
+    if(name==='close_room'){
+      const r=DB.rooms.find(x=>x.id===body.room_id);
+      if(!r||r.host!==ME)return fail(400,'Solo quien creó la sala puede terminarla.');
+      r.status='closed';r.running=false;r.ends_at=null;
+      return Promise.resolve(null);
+    }
+    return null;
   }
 
   function request(path,opt){
@@ -154,8 +271,12 @@ const SocialMock=(function(){
       DB.shared=DB.shared.filter(e=>!(owners.includes(e.owner)&&locals.includes(e.local_id)));
       return Promise.resolve(null);
     }
+    if(p.indexOf('/rest/v1/rpc/')===0&&method==='POST'){
+      const out=roomRpc(p.slice('/rest/v1/rpc/'.length),body);
+      if(out)return out;
+    }
     if(p==='/rest/v1/rpc/delete_my_account'&&method==='POST'){
-      DB.profiles={};DB.friendships=[];DB.sessions=[];DB.invites=[];DB.shared=[];
+      DB.profiles={};DB.friendships=[];DB.sessions=[];DB.invites=[];DB.shared=[];DB.rooms=[];DB.roomMembers=[];
       return Promise.resolve(null);
     }
     return fail(404,'Ruta de ejemplo no simulada: '+p);

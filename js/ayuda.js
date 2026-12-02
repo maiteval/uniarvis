@@ -148,6 +148,15 @@ const AYUDA={
       'Crea sesiones de estudio y elige qué fechas de tus ramos compartir.'
     ]
   },
+  juntos:{
+    title:'Estudiar juntos',
+    desc:'Una sala de pomodoro compartida: todos ven el mismo reloj y el Arvis de cada persona estudia junto a los demás.',
+    steps:[
+      'Inicia sesión en Amigos (o usa el modo demo) y crea una sala invitando a tus amigos.',
+      'Cuando se unan, cualquiera puede iniciar, pausar o saltar la fase: los cambios se ven en todos los celulares en segundos.',
+      'Cada foco terminado cuenta para tus logros y tu registro. Al terminar, toca Salir de la sala.'
+    ]
+  },
   perfil:{
     title:'Perfil',
     desc:'Define tu nombre y carrera, tu cronotipo y la duración de tus sesiones de estudio.',

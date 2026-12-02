@@ -6,7 +6,7 @@ const SECTIONS=[
   {key:'academico',label:'Académico',tabs:[['ramos','Ramos'],['syllabus','Fechas'],['notas','Notas']]},
   {key:'herramientas',label:'Herramientas',tabs:[['herramientas','Pomodoro y flashcards'],['pregunta','Arvis pregunta']]},
   {key:'bienestar',label:'Bienestar',tabs:[['checkin','Check-in'],['apoyo','Apoyo']]},
-  {key:'social',label:'Social',tabs:[['amigos','Amigos']]},
+  {key:'social',label:'Social',tabs:[['amigos','Amigos'],['juntos','Estudiar juntos']]},
   {key:'ajustes',label:'Ajustes',tabs:[['perfil','Perfil'],['cuenta','Cuenta'],['tema','Apariencia'],['arvis','Arvis'],['privacidad','Privacidad'],['ejemplos','Datos de ejemplo']]}
 
 ];
@@ -17,7 +17,7 @@ const ROUTE={
   herramientas:{section:'herramientas',tab:'herramientas'},pregunta:{section:'herramientas',tab:'pregunta'},
   checkin:{section:'bienestar',tab:'checkin'},bienestar:{section:'bienestar',tab:'checkin'},
   apoyo:{section:'bienestar',tab:'apoyo'},
-  amigos:{section:'social',tab:'amigos'},
+  amigos:{section:'social',tab:'amigos'},juntos:{section:'social',tab:'juntos'},
   perfil:{section:'ajustes',tab:'perfil'},cuenta:{section:'ajustes',tab:'cuenta'},tema:{section:'ajustes',tab:'tema'},apariencia:{section:'ajustes',tab:'tema'},arvis:{section:'ajustes',tab:'arvis'},
   privacidad:{section:'ajustes',tab:'privacidad'},ejemplos:{section:'ajustes',tab:'ejemplos'}
 };
@@ -148,7 +148,7 @@ function renderCore(){
   }
   const views={inicio:viewInicio,hoy:viewHoy,semana:viewSemana,horario:viewHorario,ramos:viewRamos,syllabus:viewSyllabus,notas:viewNotas,herramientas:viewTools,pregunta:viewPregunta,
     checkin:viewCheckin,bienestar:viewBienestar,apoyo:viewApoyo,
-    amigos:viewAmigos,perfil:viewPerfil,cuenta:viewCuenta,tema:viewTema,arvis:viewArvis,privacidad:viewPrivacidad,ejemplos:viewDatosEjemplo};
+    amigos:viewAmigos,juntos:viewJuntos,perfil:viewPerfil,cuenta:viewCuenta,tema:viewTema,arvis:viewArvis,privacidad:viewPrivacidad,ejemplos:viewDatosEjemplo};
   const sec=SECTIONS.find(s=>s.key===section);
   let chips='';
   if(sec&&sec.tabs.length&&section!=='inicio'){
@@ -185,6 +185,7 @@ function start(){
   window.addEventListener('resize',()=>{if(typeof placeHelpButton==='function')placeHelpButton()});
   if(typeof socialBoot==='function')socialBoot();
   if(tab==='amigos'&&typeof socialOpenTab==='function')socialOpenTab();
+  if(tab==='juntos'&&typeof juntosOpenTab==='function')juntosOpenTab();
   if(typeof metricsTrack==='function')metricsTrack('app_abierta');
 }
 window.addEventListener('hashchange',goFromRoute);

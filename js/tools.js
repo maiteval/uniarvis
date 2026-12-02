@@ -100,6 +100,7 @@ function pomAdvance(now=Date.now(),natural=true,quiet=false){
 function pomResume(){return pomAdvance(Date.now(),true,true)}
 function pomStart(force){
   const p=pomCfg();if(p.running)return;
+  if(typeof juntosActive==='function'&&juntosActive()){toast('Estás en una sala con amigos: usa el reloj de la sala.');return}
   if(p.phase==='focus'&&!force&&arvisOn()&&pomAtDailyLimit()){
     pomLimitPrompt=true;pomAwayPrompt=false;render();return;
   }
@@ -194,11 +195,13 @@ function pomodoroHtml(){
   const breakText=longSug
     ?`Llevas ${p.kindCount} focos seguidos de ${esc(KIND_LABEL[p.kindStreak]||p.kindStreak)}. La pausa es para recuperar energía y bienestar, no una promesa de rendimiento: considera un descanso largo de más de ${EVIDENCE.breaks.longMinMinutes} min.`
     :'Descanso: es para recuperar energía y bienestar, no una promesa de rendimiento. Si quieres, haz el suspiro por defecto de Bienestar.';
+  const lock=typeof juntosActive==='function'&&juntosActive();
   return `${typeof pomodoroSessionHtml==='function'?pomodoroSessionHtml():''}${pomArvisHtml()}<div class="card tools-card" id="pomodoro"><h2>Pomodoro</h2>
+    ${lock?juntosPomodoroBanner():''}
     <div class="stats"><div class="stat pom-clock"><b id="pom-time">${pomClock(pomRemaining(p))}</b><span class="mute" id="pom-phase">${POM_PHASES[p.phase]} · ${pomCount(p)} de ${p.longEvery}</span>
       <div class="pom-bar" id="pom-progress" style="--f:0%" aria-hidden="true"></div></div></div>
     <div class="pom-actions">
-      <button class="btn" data-focus-id="pom-start" onclick="pomStart()" ${p.running?'disabled':''}>Iniciar</button>
+      <button class="btn" data-focus-id="pom-start" onclick="pomStart()" ${p.running||lock?'disabled':''}>Iniciar</button>
       <button class="btn sec" data-focus-id="pom-pause" onclick="pomPause()" ${p.running?'':'disabled'}>Pausar</button>
       <button class="btn sec" data-focus-id="pom-reset" onclick="pomReset()">Reiniciar</button>
       <button class="btn sec" data-focus-id="pom-skip" onclick="pomSkip()">Saltar fase</button></div>
