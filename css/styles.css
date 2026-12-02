@@ -230,7 +230,12 @@ details ol,details ul{margin:10px 0 8px 20px;padding:0;line-height:1.6}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 .pcard{background:var(--bg-subtle);border:1px solid var(--line);border-radius:14px;padding:14px 14px;font-size:14px;line-height:1.55}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(8px);background:var(--toast-bg);color:var(--toast-fg);padding:12px 16px;border-radius:14px;width:max-content;max-width:min(92vw,420px);text-align:left;line-height:1.4;opacity:0;transition:opacity .25s ease,transform .25s ease;pointer-events:none;z-index:9;box-shadow:var(--toast-shadow);font-weight:500}
-#toast.on{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:none}   /* el aviso no bloquea lo que hay debajo */
+#toast.on .toast-undo{pointer-events:auto}
+@media (min-width:641px){   /* en pantallas grandes va en la esquina izquierda: lejos de las tarjetas y del aviso de logros (abajo a la derecha) */
+  #toast{left:20px;right:auto;transform:translateY(8px)}
+  #toast.on{transform:translateY(0)}
+}
 .toast-undo{margin-left:12px;background:transparent;color:var(--warn);border:0;font:inherit;font-weight:700;cursor:pointer;text-decoration:underline}
 .btn.danger{background:var(--bad);color:var(--chip-on-white);border-color:var(--bad)}
 .btn.danger:hover{filter:brightness(1.08)}
@@ -953,3 +958,13 @@ body.qz-fullscreen .logro-aviso{z-index:45}
 .jun-invite p{margin:0 0 8px}
 @media (max-width:720px){.jun-invite{bottom:calc(150px + env(safe-area-inset-bottom,0px))}.jun-arvis{min-width:72px}}
 @media (prefers-reduced-motion:reduce){.jun-arvis{transition:none}}
+
+/* Avisos agrupados en Hoy */
+.hoy-avisos{margin:0 0 14px;border:1px solid var(--line);border-radius:14px;background:var(--card,transparent)}
+.hoy-avisos>summary{cursor:pointer;padding:12px 16px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;list-style:none}
+.hoy-avisos>summary::-webkit-details-marker{display:none}
+.hoy-avisos-titulo{font-weight:600;flex:1 1 200px}
+.hoy-avisos-mas{color:var(--mute);font-size:.92em;white-space:nowrap}
+.hoy-avisos-ver{color:var(--accent-strong,inherit);font-weight:600;text-decoration:underline}
+.hoy-avisos[open]>summary{border-bottom:1px solid var(--line)}
+.hoy-avisos-list{padding:12px 12px 0}

@@ -102,6 +102,7 @@ const fs=require('fs');
   // --- recordatorio de respaldo ---
   await p.evaluate(()=>{S.lastBackup=addDays(today(),-20);S.backupSnooze=null;save();go('hoy')});
   ok('recordatorio de respaldo aparece tras 14+ días',(await p.textContent('#app')).includes('Hace 20 días que no guardas un respaldo'));
+  await p.evaluate(()=>{const d=document.querySelector('#hoy-avisos');if(d&&!d.open)d.querySelector('summary').click()});   // abre "N avisos más" si el aviso quedó agrupado
   await p.click('text=Recordármelo en una semana');
   ok('posponer oculta el recordatorio',!(await p.textContent('#app')).includes('no guardas un respaldo'));
 

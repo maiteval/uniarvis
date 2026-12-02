@@ -307,7 +307,7 @@ function viewInicio(){
     <span class="home-arrow" aria-hidden="true">→</span></button>`}).join('');
   return `${screenHelp('inicio')}
   ${isInstitutional()?`<div class="inst-inicio"><span class="inst-identity"><b>${esc(currentInstitution().name)}</b></span><span class="tag inst-example">Prototipo</span></div>`:''}
-  <div class="home-head"><div><h2>Hola, ${name}</h2><p class="mute" style="margin-bottom:0">Elige por dónde empezar hoy.</p></div></div>
+  <div class="home-head"><div><h2>${name?`Hola, ${name}`:'Hola'}</h2><p class="mute" style="margin-bottom:0">Elige por dónde empezar hoy.</p></div></div>
   ${arvisInicioHtml()}
   ${inicioDestacadoHtml()}
   <div class="home-menu">${cards}</div>`;
@@ -534,6 +534,23 @@ function certamenActiveHtml(){
     </div>`;
   }).join('');
 }
+/* Avisos de Hoy: con uno solo se ve completo; con varios quedan en un bloque compacto que muestra el título
+   del más importante, para que la próxima sesión y el plan se vean sin bajar en el celular.
+   Al redibujar la misma pantalla, render() conserva si el bloque estaba abierto (details con id). */
+function hoyAvisoTitulo(html){
+  const m=String(html).match(/<b>([\s\S]*?)<\/b>/);
+  const txt=(m?m[1]:String(html)).replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+  return txt.length>70?txt.slice(0,67).trim()+'…':txt;
+}
+function hoyAvisosHtml(list){
+  const items=list.map(x=>String(x||'').trim()).filter(Boolean);
+  if(items.length<=1)return items.join('');
+  return `<details class="hoy-avisos" id="hoy-avisos" ontoggle="const v=this.querySelector('.hoy-avisos-ver');if(v)v.textContent=this.open?'Ocultar':'Ver'">
+    <summary data-focus-id="hoy-avisos"><span class="hoy-avisos-titulo">${hoyAvisoTitulo(items[0])}</span>
+      <span class="hoy-avisos-mas">${items.length} avisos · <span class="hoy-avisos-ver">Ver</span></span></summary>
+    <div class="hoy-avisos-list">${items.join('')}</div>
+  </details>`;
+}
 function viewHoy(){
   const t0=today(),info=capInfo(t0),cap=info.val,min=minFor(t0),done=doneToday(),locked=done>=cap,met=done>=min,low=lowMode(t0);
   const todays=S.tasks.filter(t=>t.date===t0).sort((a,b)=>a.done-b.done||String(a.slotStart||'99:99').localeCompare(String(b.slotStart||'99:99'))||evDate(a).localeCompare(evDate(b)));
@@ -563,12 +580,10 @@ function viewHoy(){
   ${!S.courses.length?arvisVacioHtml('ramos'):''}
   ${!S.courses.length?'<div class="card empty">Aún no tienes ramos. Agrégalos en "Ramos" o <button class="btn" onclick="go(\'ejemplos\')">carga datos de ejemplo</button></div>':''}
   ${typeof nextSessionHtml==='function'?nextSessionHtml():''}
-  ${warnHtml()}${criticalHtml()}
-  ${certamenOffersHtml()}${certamenDraftHtml()}${certamenActiveHtml()}
-  ${S.soft&&softOn(t0)?`<div class="banner soft">Modo suave activo hasta el ${dshort(S.soft.until)}: tu carga está al 75%. <button class="lnk" onclick="endSoft()">Desactivar</button></div>`:''}
-  ${notes.map(n=>`<div class="banner info">${n}</div>`).join('')}
-  ${socialTodayHtml()}
-  ${backupHtml()}
+  ${hoyAvisosHtml([warnHtml(),criticalHtml(),certamenOffersHtml(),
+    S.soft&&softOn(t0)?`<div class="banner soft">Modo suave activo hasta el ${dshort(S.soft.until)}: tu carga está al 75%. <button class="lnk" onclick="endSoft()">Desactivar</button></div>`:'',
+    ...notes.map(n=>`<div class="banner info">${n}</div>`),socialTodayHtml(),backupHtml()])}
+  ${certamenDraftHtml()}${certamenActiveHtml()}
   <div class="grid2 hoy-grid">
     <section class="card" aria-labelledby="plan-hoy-title"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h2 id="plan-hoy-title" style="margin:0">Plan de hoy</h2>
       ${conTemas?aiDemoTag():''}</div>

@@ -42,7 +42,7 @@ const fs=require('fs');
     await p.click('#confirm-ok');await d.waitFor({state:'hidden'});
   };
   await p.addInitScript(()=>{try{localStorage.setItem('entrenador-academico-tour-seen-v1','1')}catch(e){}});
-  await p.goto('file://'+file);
+  await p.goto(/^https?:\/\//.test(file)?file:'file://'+file);   // por http evita que Chromium pierda localStorage al recargar en file://
 
   // 1. Primera pantalla: selector de modo y app completa sin pedir consentimiento
   let t=await p.textContent('#app');
@@ -189,6 +189,7 @@ const fs=require('fs');
   ok('detecta la semana crítica del ejemplo',cr.length>=1&&cr[0]>=3,JSON.stringify(cr));
   const startBefore=await p.evaluate(()=>firstTaskDate(criticalClusters()[0].events));
   if(await p.locator('text=Reservar margen extra').count()){
+    await p.evaluate(()=>{const d=document.querySelector('#hoy-avisos');if(d&&!d.open)d.querySelector('summary').click()});   // abre "N avisos más" si el aviso quedó agrupado
     await p.click('text=Reservar margen extra');
     const startAfter=await p.evaluate(()=>firstTaskDate(criticalClusters()[0].events));
     ok('"reservar margen extra" adelanta el inicio',startAfter<=startBefore,`${startBefore} → ${startAfter}`);

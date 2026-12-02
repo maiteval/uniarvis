@@ -5,8 +5,11 @@ const displayName=()=>{
   const p=S&&S.profile;
   if(!p)return '';
   const nick=String(p.nickname||'').trim();
-  return nick||personFirstName(p.name)||'';
+  if(nick)return nick;
+  if(/^Estudiante( UdeC)?$/i.test(String(p.name||'').trim()))return '';   // nombre genérico del prototipo: mejor no saludar con él
+  return personFirstName(p.name)||'';
 };
+const holaNombre=(prefijo='Hola')=>{const n=displayName();return n?`${prefijo}, ${n}`:prefijo};
 const INST_DEMO_CAREERS=['Ingeniería Civil','Ingeniería Civil Mecánica','Ingeniería Civil Industrial','Ingeniería Civil Eléctrica'];
 function institutionDemoName(email){
   const local=String(email||'').split('@')[0].replace(/\d+/g,'');

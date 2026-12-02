@@ -253,6 +253,7 @@ const fs=require('fs');
   DB.sessions.find(s=>s.title==='Repasar certamen').end_time='00:30';
   await open(p,'Social');await p.click('text=Actualizar');
   await open(p,'Planificación','Hoy');
+  await p.evaluate(()=>{const d=document.querySelector('#hoy-avisos');if(d&&!d.open)d.querySelector('summary').click()});   // abre "N avisos más" si el aviso quedó agrupado
   const boton=p.locator('button:has-text("Registrar esta sesión")');
   ok('botón de registrar aparece al terminar la sesión',await boton.count()===1,String(await boton.count()));
   await boton.click();

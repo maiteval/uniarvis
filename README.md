@@ -33,6 +33,7 @@ Una agenda más un diario ya existen. Lo distinto aquí es que los dos lados se 
 - **Modo certamen**: cuando faltan 7 días o menos para una prueba, certamen, examen o control, ofrece cambiar esas micro-tareas por un plan por fases (teoría, ejercicios, ensayo cronometrado y repaso ligero). No se activa solo: eliges los temas, marcas los que te cuestan y puedes salir cuando quieras. Si la energía está baja prioriza el ensayo y los temas difíciles, y dice con calma qué quedó fuera. Con dos evaluaciones cerca reparte la capacidad según cercanía y dificultad, como en las semanas críticas.
 - **Semanas críticas**: avisa hasta 4 semanas antes cuando se juntan 3 evaluaciones, entregas o controles en 5 días, y propone empezar antes.
 - **Reprogramación sin culpa**: lo que no alcanzas se redistribuye solo; no hay lista de "atrasadas" ni rojos.
+- **Avisos sin ruido en Hoy**: si hay varios avisos (descanso, semana exigente, modo certamen, respaldo…), quedan juntos en un bloque compacto con el título del más importante, para que la próxima sesión y el plan se vean sin bajar en el celular.
 - **Calendario semanal** con tu horario de clases, y exportación de fechas a .ics (Google Calendar, Outlook, Apple).
 
 **Salud mental**
